@@ -60,11 +60,14 @@ namespace Artale.Desktop
             int valueHeight = Math.Max(0, trackTop - gap - valueTop);
             if (vertical)
             {
-                int keyWidth = Math.Min(Scale(62), contentWidth / 2);
+                int readoutWidth = contentWidth / 2;
+                int divider = inset + contentWidth - readoutWidth;
+                int leftWidth = Math.Max(0, divider - gap - inset);
+                Title = new Rectangle(Title.Left, Title.Top,
+                    Math.Max(0, divider - gap - Title.Left), titleHeight);
                 int keyHeight = Math.Min(Scale(22), valueHeight);
-                Shortcut = new Rectangle(inset, valueTop + (valueHeight - keyHeight) / 2, keyWidth, keyHeight);
-                int numberX = Math.Min(Shortcut.Right + gap, inset + contentWidth);
-                Number = new Rectangle(numberX, valueTop, inset + contentWidth - numberX, valueHeight);
+                Shortcut = new Rectangle(inset, valueTop + (valueHeight - keyHeight) / 2, leftWidth, keyHeight);
+                Number = new Rectangle(divider, inset, readoutWidth, Math.Max(0, trackTop - gap - inset));
                 Status = Rectangle.Empty;
                 return;
             }

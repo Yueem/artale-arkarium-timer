@@ -120,7 +120,7 @@ namespace Artale.Desktop
                 skillIcon = new Bitmap(bitmap);
             titleFont = new Font("Microsoft JhengHei UI", compact ? 9.5f : 12, FontStyle.Bold);
             if (compact) compactDetailFont = new Font("Microsoft JhengHei UI", 8.5f);
-            numberFonts = (compact ? new[] { 30, 26, 23, 19, 15, 12 } : new[] { 32, 25, 20, 15, 12 })
+            numberFonts = (compact ? new[] { 44, 40, 36, 32, 30, 26, 23, 19, 15, 12 } : new[] { 32, 25, 20, 15, 12 })
                 .Select(size => new Font("Consolas", size, FontStyle.Bold)).ToArray();
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Dock = DockStyle.Fill;
@@ -305,6 +305,7 @@ namespace Artale.Desktop
             const string sample = "888";
             foreach (var font in numberFonts)
             {
+                if (compact && Arrangement != OverlayArrangement.Vertical && font.SizeInPoints > 30) continue;
                 Size fit = TextRenderer.MeasureText(graphics, sample, font, unconstrained, flags);
                 if (fit.Width > bounds.Width || fit.Height > bounds.Height) continue;
                 TextRenderer.DrawText(graphics, remaining, font, bounds, color, flags);
