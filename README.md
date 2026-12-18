@@ -2,7 +2,7 @@
 
 在遊戲中看到阿卡伊農出招，**按一次對應鍵就開始倒數，下次出招再按同一鍵就從完整秒數重新倒數**。Windows 桌面版可在遊戲取得焦點時接收全域快捷鍵，並用置頂浮窗同步顯示倒數。
 
-**[⬇️ 下載 Windows 桌面版 v2.3.9（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.3.9/downloads/Artale-Arkarium-Desktop-Setup-2.3.9.exe)** · [📋 發行說明](../../releases/tag/v2.3.9)
+**[⬇️ 下載 Windows 桌面版 v2.3.10（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.3.10/downloads/Artale-Arkarium-Desktop-Setup-2.3.10.exe)** · [📋 發行說明](../../releases/tag/v2.3.10)
 
 ## 🪟 置頂浮窗（Windows 桌面版）
 
@@ -17,7 +17,7 @@
 
 ## 📦 安裝與啟動
 
-1. 下載並執行 `Artale-Arkarium-Desktop-Setup-2.3.9.exe`，依安裝精靈選擇資料夾。
+1. 下載並執行 `Artale-Arkarium-Desktop-Setup-2.3.10.exe`，依安裝精靈選擇資料夾。
 2. 在安裝完成頁保留「建立桌面捷徑」的勾選，即可從桌面開啟 **Artale Arkarium Desktop**。也可從開始功能表啟動。需要 Windows 10／11 與 .NET Framework 4.8 或更新版本。
 3. 確認畫面顯示全域快捷鍵已啟用，再切回遊戲。可以將計時器最小化，或點「浮動視窗」保留置頂的小視窗。主視窗和浮窗都可拖曳邊緣調整大小，也可拖曳右下角把手斜向縮放。
 
@@ -45,7 +45,7 @@
 ## 🔔 倒數提醒與浮窗
 
 - **語音播報**　每輪剩 10 秒時播報一次，依招式念出「魅惑十秒」、「閃電十秒」、「白蛇十秒」、「反盾十秒」、「活屍十秒」或「小怪十秒」。同時有多招到達提醒時間時，會依序念出各招。按「試聽」會播放「魅惑十秒」。沒有相容語音時會播放提示音。
-- **歸零播報**　每輪倒數歸零時再念一次「魅惑出現」、「閃電出現」、「白蛇出現」、「反盾停手」、「活屍出現」或「小怪出現」。手動停止或重置時不會觸發歸零播報。
+- **第二次播報**　一般招式剩 **2 秒**時念「魅惑出現」、「閃電出現」、「白蛇出現」、「活屍出現」或「小怪出現」。反盾剩 **3 秒**時念「反盾停手」。每招每輪播報一次，歸零與手動停止時不會額外播報。
 - **置頂浮窗**　與主視窗共用倒數，可以直接在小視窗點擊招式卡片。
 - **手動校準**　倒數歸零後顯示「等待實際出招」。等 Boss 放招後再按同一鍵，開始下一輪。
 - **階段與重置**　計時器取得焦點時，按 `F7` 切換 Boss 階段、`F12` 重置全部招式、`Pause` 停止倒數。
@@ -100,9 +100,9 @@ private void ApplyOpacity() => Opacity = transparency.Value / 100.0;
 
 ```powershell
 dotnet build desktop/Artale.Desktop.csproj -c Release
-makensis -WX -DVERSION=2.3.9 installer/desktop.nsi
+makensis -WX -DVERSION=2.3.10 installer/desktop.nsi
 ```
 
-安裝檔 `Artale-Arkarium-Desktop-Setup-2.3.9.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
+安裝檔 `Artale-Arkarium-Desktop-Setup-2.3.10.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
 
 <sub>玩家製作的非官方工具。角色圖示由提供的阿卡伊農圖片改製。</sub>

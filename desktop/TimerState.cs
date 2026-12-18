@@ -8,7 +8,7 @@ namespace Artale.Desktop
     {
         None,
         Warning,
-        Expired
+        Appearance
     }
 
     internal sealed class Skill
@@ -18,24 +18,27 @@ namespace Artale.Desktop
         public readonly string CompactName;
         public readonly string NarrowName;
         public string WarningSpeech { get; }
-        public string ExpiredSpeech { get; }
+        public string AppearanceSpeech { get; }
         public bool IsIdle => !Running && Remaining == Duration;
         public int Remaining { get; private set; }
         public bool Running { get; private set; }
         private long deadline;
         private bool warned;
+        private bool announcedAppearance;
+        private readonly int appearanceSeconds;
 
         public string Status => Running ? (Remaining <= 10 ? "即將來臨" : "倒數中")
             : Remaining == 0 ? "等待實際出招" : Remaining == Duration ? "待啟動" : "已停止";
 
-        public Skill(string name, int duration, string compactName = null, string narrowName = null, string spokenName = null, string expiredSpeech = null)
+        public Skill(string name, int duration, string compactName = null, string narrowName = null, string spokenName = null, string appearanceSpeech = null, int appearanceSeconds = 2)
         {
             Name = name;
             CompactName = compactName ?? name;
             NarrowName = narrowName ?? CompactName;
             string voiceName = spokenName ?? CompactName;
             WarningSpeech = voiceName + "十秒";
-            ExpiredSpeech = expiredSpeech ?? voiceName + "出現";
+            AppearanceSpeech = appearanceSpeech ?? voiceName + "出現";
+            this.appearanceSeconds = appearanceSeconds;
             Duration = duration;
             Reset();
         }
@@ -52,6 +55,7 @@ namespace Artale.Desktop
             Remaining = Duration;
             Running = false;
             warned = false;
+            announcedAppearance = false;
         }
 
         public void Stop() => Running = false;
@@ -63,7 +67,13 @@ namespace Artale.Desktop
             if (Remaining == 0)
             {
                 Stop();
-                return SkillAlert.Expired;
+                return SkillAlert.None;
+            }
+            if (Remaining <= appearanceSeconds && !announcedAppearance)
+            {
+                announcedAppearance = true;
+                warned = true;
+                return SkillAlert.Appearance;
             }
             if (Remaining > 10 || warned) return SkillAlert.None;
             warned = true;
@@ -76,7 +86,7 @@ namespace Artale.Desktop
         public readonly Skill[] Skills =
         {
             new Skill("魅惑", 90), new Skill("閃電", 30), new Skill("白蛇", 150),
-            new Skill("反盾停手", 110, narrowName: "反盾", spokenName: "反盾", expiredSpeech: "反盾停手"), new Skill("活屍（聖盾釋放）", 120, "活屍"), new Skill("異界的祭祀", 180, narrowName: "祭祀", spokenName: "小怪")
+            new Skill("反盾停手", 110, narrowName: "反盾", spokenName: "反盾", appearanceSpeech: "反盾停手", appearanceSeconds: 3), new Skill("活屍（聖盾釋放）", 120, "活屍"), new Skill("異界的祭祀", 180, narrowName: "祭祀", spokenName: "小怪")
         };
 
         public int RunningCount => Skills.Count(skill => skill.Running);

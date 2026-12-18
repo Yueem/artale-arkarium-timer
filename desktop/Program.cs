@@ -1015,10 +1015,10 @@ namespace Artale.Desktop
             if (alerts.Length > 0)
             {
                 notice.Text = string.Join("、", alerts.Select(alert => alert.Skill.Name +
-                    (alert.Kind == SkillAlert.Expired ? "倒數結束" : "即將來臨"))) + "。";
+                    (alert.Kind == SkillAlert.Appearance ? $"剩 {alert.Skill.Remaining} 秒" : "即將來臨"))) + "。";
                 if (voice.Checked)
-                    Speak(string.Join("。", alerts.Select(alert => alert.Kind == SkillAlert.Expired
-                        ? alert.Skill.ExpiredSpeech : alert.Skill.WarningSpeech)));
+                    Speak(string.Join("。", alerts.Select(alert => alert.Kind == SkillAlert.Appearance
+                        ? alert.Skill.AppearanceSpeech : alert.Skill.WarningSpeech)));
             }
             RefreshBoth();
         }
