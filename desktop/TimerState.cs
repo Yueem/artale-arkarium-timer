@@ -1,8 +1,16 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace Artale.Desktop
 {
+    internal enum SkillAlert
+    {
+        None,
+        Warning,
+        Expired
+    }
+
     internal sealed class Skill
     {
         public readonly string Name;
@@ -10,6 +18,7 @@ namespace Artale.Desktop
         public readonly string CompactName;
         public readonly string NarrowName;
         public string WarningSpeech { get; }
+        public string ExpiredSpeech { get; }
         public bool IsIdle => !Running && Remaining == Duration;
         public int Remaining { get; private set; }
         public bool Running { get; private set; }
@@ -19,12 +28,14 @@ namespace Artale.Desktop
         public string Status => Running ? (Remaining <= 10 ? "即將來臨" : "倒數中")
             : Remaining == 0 ? "等待實際出招" : Remaining == Duration ? "待啟動" : "已停止";
 
-        public Skill(string name, int duration, string compactName = null, string narrowName = null, string spokenName = null)
+        public Skill(string name, int duration, string compactName = null, string narrowName = null, string spokenName = null, string expiredSpeech = null)
         {
             Name = name;
             CompactName = compactName ?? name;
             NarrowName = narrowName ?? CompactName;
-            WarningSpeech = (spokenName ?? CompactName) + "十秒";
+            string voiceName = spokenName ?? CompactName;
+            WarningSpeech = voiceName + "十秒";
+            ExpiredSpeech = expiredSpeech ?? voiceName + "出現";
             Duration = duration;
             Reset();
         }
@@ -45,14 +56,18 @@ namespace Artale.Desktop
 
         public void Stop() => Running = false;
 
-        public bool Update(long now)
+        public SkillAlert Update(long now)
         {
-            if (!Running) return false;
+            if (!Running) return SkillAlert.None;
             Remaining = Math.Max(0, (int)Math.Ceiling((deadline - now) / 1000.0));
-            if (Remaining == 0) Stop();
-            if (!Running || Remaining > 10 || warned) return false;
+            if (Remaining == 0)
+            {
+                Stop();
+                return SkillAlert.Expired;
+            }
+            if (Remaining > 10 || warned) return SkillAlert.None;
             warned = true;
-            return true;
+            return SkillAlert.Warning;
         }
     }
 
@@ -61,7 +76,7 @@ namespace Artale.Desktop
         public readonly Skill[] Skills =
         {
             new Skill("魅惑", 90), new Skill("閃電", 30), new Skill("白蛇", 150),
-            new Skill("反盾停手", 110, narrowName: "反盾", spokenName: "反盾"), new Skill("活屍（聖盾釋放）", 120, "活屍"), new Skill("異界的祭祀", 180, narrowName: "祭祀", spokenName: "小怪")
+            new Skill("反盾停手", 110, narrowName: "反盾", spokenName: "反盾", expiredSpeech: "反盾停手"), new Skill("活屍（聖盾釋放）", 120, "活屍"), new Skill("異界的祭祀", 180, narrowName: "祭祀", spokenName: "小怪")
         };
 
         public int RunningCount => Skills.Count(skill => skill.Running);
@@ -70,6 +85,17 @@ namespace Artale.Desktop
         public string Phase => SecondPhase ? "第二階段 · HP ≤ 50%" : "第一階段 · HP > 50%";
         public void TogglePhase() => SecondPhase = !SecondPhase;
 
-        public Skill[] Advance(long now) => Skills.Where(skill => skill.Update(now)).ToArray();
+        public (Skill Skill, SkillAlert Kind)[] Advance(long now)
+        {
+            List<(Skill Skill, SkillAlert Kind)> alerts = null;
+            foreach (var skill in Skills)
+            {
+                var kind = skill.Update(now);
+                if (kind == SkillAlert.None) continue;
+                if (alerts == null) alerts = new List<(Skill, SkillAlert)>();
+                alerts.Add((skill, kind));
+            }
+            return alerts?.ToArray() ?? Array.Empty<(Skill, SkillAlert)>();
+        }
     }
 }

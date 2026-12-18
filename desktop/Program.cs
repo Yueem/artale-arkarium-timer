@@ -1011,11 +1011,14 @@ namespace Artale.Desktop
 
         private void Tick()
         {
-            var warnings = State.Advance(clock.ElapsedMilliseconds);
-            if (warnings.Length > 0)
+            var alerts = State.Advance(clock.ElapsedMilliseconds);
+            if (alerts.Length > 0)
             {
-                notice.Text = string.Join("、", warnings.Select(skill => skill.Name)) + "即將來臨。";
-                if (voice.Checked) Speak(string.Join("。", warnings.Select(skill => skill.WarningSpeech)));
+                notice.Text = string.Join("、", alerts.Select(alert => alert.Skill.Name +
+                    (alert.Kind == SkillAlert.Expired ? "倒數結束" : "即將來臨"))) + "。";
+                if (voice.Checked)
+                    Speak(string.Join("。", alerts.Select(alert => alert.Kind == SkillAlert.Expired
+                        ? alert.Skill.ExpiredSpeech : alert.Skill.WarningSpeech)));
             }
             RefreshBoth();
         }

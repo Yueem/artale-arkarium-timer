@@ -3,7 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
-    <Version>2.3.8</Version>
+    <Version>2.3.9</Version>
     <AssemblyName>Artale-Arkarium-Desktop</AssemblyName>
     <ApplicationIcon>../assets/arkarium-icon.ico</ApplicationIcon>
   </PropertyGroup>
