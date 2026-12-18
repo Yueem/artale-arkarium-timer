@@ -60,6 +60,15 @@ namespace Artale.Desktop
 
         public void Stop() => Running = false;
 
+        public bool InvertReadout(long now)
+        {
+            if (!Running || Remaining < 1 || Remaining > 10) return false;
+            if (Remaining > 5) return true;
+
+            int interval = Remaining <= 2 ? 250 : 500;
+            return (now / interval) % 2 == 0;
+        }
+
         public SkillAlert Update(long now)
         {
             if (!Running) return SkillAlert.None;

@@ -2,7 +2,7 @@
 
 在遊戲中看到阿卡伊農出招，**按一次對應鍵就開始倒數，下次出招再按同一鍵就從完整秒數重新倒數**。Windows 桌面版可在遊戲取得焦點時接收全域快捷鍵，並用置頂浮窗同步顯示倒數。
 
-**[⬇️ 下載 Windows 桌面版 v2.3.13（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.3.13/downloads/Artale-Arkarium-Desktop-Setup-2.3.13.exe)** · [📋 發行說明](../../releases/tag/v2.3.13)
+**[⬇️ 下載 Windows 桌面版 v2.3.14（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.3.14/downloads/Artale-Arkarium-Desktop-Setup-2.3.14.exe)** · [📋 發行說明](../../releases/tag/v2.3.14)
 
 ## 🪟 置頂浮窗（Windows 桌面版）
 
@@ -13,11 +13,11 @@
 
 主視窗每張招式卡片右上角的眼睛可切換該招式是否顯示於浮窗。浮窗會自動補齊空格並記住選擇，隱藏的招式仍會計時、發出提醒，也可照常使用快捷鍵。可在主視窗重新開啟任何招式的眼睛。
 
-浮窗縮到最小仍會直接顯示六張卡片，沒有捲軸遮擋秒數。六招橫排可縮到約 476 px（Windows 顯示縮放 100%），約為舊版最小寬度的一半。橫排將大秒數與小快捷鍵上下排列，縮放時也保持比例。窄版的部分招式及狀態使用簡稱。豎排最小寬度約為 210 px。每張卡片左側上排顯示圖示與招式名，下排顯示快捷鍵。倒數秒數放大，占滿卡片右半部。縮窄時底部選單與透明度滑桿會分行。浮窗卡片省略「倒數中」、「待出招」與「待啟動」，保留秒數、快捷鍵和即將出招提示。橫排也會量測完整的招式文字並在需要時縮小字級，避免顯示成「魅…」。浮窗以「活屍」顯示招式簡稱。切換階段、全部重置與停止可在「操作」選單找到。
+浮窗縮到最小仍會直接顯示六張卡片，沒有捲軸遮擋秒數。六招橫排可縮到約 476 px（Windows 顯示縮放 100%），約為舊版最小寬度的一半。橫排將大秒數與小快捷鍵上下排列，縮放時也保持比例。窄版的部分招式及狀態使用簡稱。豎排最小寬度約為 210 px。每張卡片左側上排顯示圖示與招式名，下排顯示快捷鍵。倒數秒數放大，占滿卡片右半部。縮窄時底部選單與透明度滑桿會分行。浮窗卡片省略「倒數中」、「待出招」與「待啟動」，保留秒數與快捷鍵。橫排也會量測完整的招式文字並在需要時縮小字級，避免顯示成「魅…」。浮窗以「活屍」顯示招式簡稱。切換階段、全部重置與停止可在「操作」選單找到。
 
 ## 📦 安裝與啟動
 
-1. 下載並執行 `Artale-Arkarium-Desktop-Setup-2.3.13.exe`，依安裝精靈選擇資料夾。
+1. 下載並執行 `Artale-Arkarium-Desktop-Setup-2.3.14.exe`，依安裝精靈選擇資料夾。
 2. 在安裝完成頁保留「建立桌面捷徑」的勾選，即可從桌面開啟 **Artale Arkarium Desktop**。也可從開始功能表啟動。需要 Windows 10／11 與 .NET Framework 4.8 或更新版本。
 3. 確認畫面顯示全域快捷鍵已啟用，再切回遊戲。可以將計時器最小化，或點「浮動視窗」保留置頂的小視窗。主視窗和浮窗都可拖曳邊緣調整大小，也可拖曳右下角把手斜向縮放。
 
@@ -43,6 +43,8 @@
 | `F6` | <img src="assets/skills/f6.png" alt="" width="34" height="34"> 異界的祭祀 | 180 秒 |
 
 ## 🔔 倒數提醒與浮窗
+
+- **顏色提醒**　剩 10 秒時秒數反色。剩 5 秒開始閃爍，最後 2 秒加快；深底和亮底交替時都會顯示秒數。
 
 - **語音播報**　每輪剩 10 秒時播報一次，依招式念出「魅惑十秒」、「閃電十秒」、「白蛇十秒」、「反盾十秒」、「活屍十秒」或「小怪十秒」。同時有多招到達提醒時間時，會依序念出各招。按「試聽」會播放「魅惑十秒」。沒有相容語音時會播放提示音。
 - **第二次播報**　一般招式剩 **2 秒**時念「魅惑出現」、「閃電出現」、「白蛇出現」、「活屍出現」或「小怪出現」。反盾剩 **3 秒**時念「反盾停手」。每招每輪播報一次，歸零與手動停止時不會額外播報。
@@ -100,9 +102,9 @@ private void ApplyOpacity() => Opacity = transparency.Value / 100.0;
 
 ```powershell
 dotnet build desktop/Artale.Desktop.csproj -c Release
-makensis -WX -DVERSION=2.3.13 installer/desktop.nsi
+makensis -WX -DVERSION=2.3.14 installer/desktop.nsi
 ```
 
-安裝檔 `Artale-Arkarium-Desktop-Setup-2.3.13.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
+安裝檔 `Artale-Arkarium-Desktop-Setup-2.3.14.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
 
 <sub>玩家製作的非官方工具。角色圖示由提供的阿卡伊農圖片改製。</sub>

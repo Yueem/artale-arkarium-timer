@@ -130,16 +130,19 @@ namespace Artale.Desktop
         }
 
         private string shortcut = "";
+        private bool inverted;
 
-        public void RefreshState(string key = null)
+        public void RefreshState(string key = null, long now = 0)
         {
             if (key != null) shortcut = key;
             string name = compact ? skill.CompactName : skill.Name;
             string status = compact && (skill.IsIdle || skill.Remaining == 0 || (skill.Running && skill.Remaining > 10))
                 ? "" : $"，{skill.Status}";
             string label = $"{name}，{skill.Remaining} 秒{status}，{shortcut}";
-            if (previousLabel == label) return;
-            AccessibleName = previousLabel = label;
+            bool nextInverted = skill.InvertReadout(now);
+            if (previousLabel == label && inverted == nextInverted) return;
+            if (previousLabel != label) AccessibleName = previousLabel = label;
+            inverted = nextInverted;
             Invalidate();
         }
 
@@ -186,8 +189,7 @@ namespace Artale.Desktop
             if (compact)
             {
                 bool stopped = !skill.Running && !skill.IsIdle && !due;
-                string description = imminent ? (layout.Narrow ? "近" : "快出招") :
-                    stopped ? (layout.Narrow ? "停" : "已停止") : "";
+                string description = stopped ? (layout.Narrow ? "停" : "已停止") : "";
                 DrawSkillHeading(g, layout.Title, displayedName, nameFont, description, detailFont,
                     statusColor, LogicalToDeviceUnits(layout.Narrow ? 2 : 5));
             }
@@ -198,7 +200,16 @@ namespace Artale.Desktop
 
             var alignment = layout.Stacked ? TextFormatFlags.HorizontalCenter :
                 compact && Arrangement == OverlayArrangement.Vertical ? TextFormatFlags.Right : TextFormatFlags.Left;
-            float secondsSize = DrawRemaining(g, layout.Number, imminent ? accent : Theme.Text, alignment);
+            var readout = layout.Number;
+            Color secondsColor = imminent ? accent : Theme.Text;
+            if (inverted && readout.Width > LogicalToDeviceUnits(6) && readout.Height > LogicalToDeviceUnits(6))
+            {
+                using (var path = Theme.Rounded(readout, LogicalToDeviceUnits(5)))
+                using (var fill = new SolidBrush(Theme.Accent))
+                    g.FillPath(fill, path);
+                secondsColor = Theme.Background;
+            }
+            float secondsSize = DrawRemaining(g, readout, secondsColor, alignment);
             if (layout.Shortcut.Width > 0 && layout.Shortcut.Height > 0)
             {
                 if (compact && Arrangement == OverlayArrangement.Horizontal && secondsSize > 0)
@@ -208,7 +219,7 @@ namespace Artale.Desktop
                 }
                 else DrawShortcut(g, layout, detailFont, accent);
             }
-            if (!compact && layout.Status.Height > 0)
+            if (!compact && !imminent && layout.Status.Height > 0)
             {
                 string status = skill.Status;
                 if (due && TextRenderer.MeasureText(g, status, detailFont, Size.Empty, TextFormatFlags.NoPadding).Width > layout.Status.Width)
@@ -677,14 +688,14 @@ namespace Artale.Desktop
             }
         }
 
-        public void RefreshTimers()
+        public void RefreshTimers(long now = 0)
         {
             if (Phase.Text != State.Phase) Phase.Text = State.Phase;
             string summary = $"{State.RunningCount}/{Cards.Length} 倒數中";
             if (RunningSummary.Text != summary) RunningSummary.Text = summary;
             for (int i = 0; i < Cards.Length; i++)
             {
-                Cards[i].RefreshState(Controller.ShortcutLabel(i));
+                Cards[i].RefreshState(Controller.ShortcutLabel(i), now);
                 overlayEyes?[i].SetShown(Controller.IsSkillShownInOverlay(i));
             }
         }
@@ -801,7 +812,7 @@ namespace Artale.Desktop
                 AddResizeGrip();
             };
             transparency.ValueChanged += (sender, args) => ApplyOpacity();
-            RefreshTimers();
+            RefreshTimers(main.ElapsedMilliseconds);
         }
 
         public void RefreshVisibleSkills() => ApplyArrangement(initial: false);
@@ -1037,14 +1048,9 @@ namespace Artale.Desktop
         private void Tick()
         {
             var alerts = State.Advance(clock.ElapsedMilliseconds);
-            if (alerts.Length > 0)
-            {
-                notice.Text = string.Join("、", alerts.Select(alert => alert.Skill.Name +
-                    (alert.Kind == SkillAlert.Appearance ? $"剩 {alert.Skill.Remaining} 秒" : "即將來臨"))) + "。";
-                if (voice.Checked)
-                    Speak(string.Join("。", alerts.Select(alert => alert.Kind == SkillAlert.Appearance
-                        ? alert.Skill.AppearanceSpeech : alert.Skill.WarningSpeech)));
-            }
+            if (voice.Checked && alerts.Length > 0)
+                Speak(string.Join("。", alerts.Select(alert => alert.Kind == SkillAlert.Appearance
+                    ? alert.Skill.AppearanceSpeech : alert.Skill.WarningSpeech)));
             RefreshBoth();
         }
 
@@ -1074,14 +1080,17 @@ namespace Artale.Desktop
             catch (InvalidOperationException)
             {
                 SystemSounds.Exclamation.Play();
-                notice.Text = message + " 系統中文語音不可用，已改用提示音。";
+                notice.Text = "系統中文語音不可用，已改用提示音。";
             }
         }
 
+        internal long ElapsedMilliseconds => clock.ElapsedMilliseconds;
+
         private void RefreshBoth()
         {
-            RefreshTimers();
-            overlay?.RefreshTimers();
+            long now = ElapsedMilliseconds;
+            RefreshTimers(now);
+            overlay?.RefreshTimers(now);
         }
 
         public bool IsSkillShownInOverlay(int index) => OverlayLayout.IsVisible(OverlaySkillMask, index);
