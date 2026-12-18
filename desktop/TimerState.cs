@@ -1,0 +1,67 @@
+using System;
+using System.Linq;
+
+namespace Artale.Desktop
+{
+    internal sealed class Skill
+    {
+        public readonly string Name;
+        public readonly int Duration;
+        public int Remaining { get; private set; }
+        public bool Running { get; private set; }
+        private long deadline;
+        private bool warned;
+
+        public string Status => Running ? (Remaining <= 10 ? "即將來臨" : "倒數中")
+            : Remaining == 0 ? "等待實際出招" : Remaining == Duration ? "待啟動" : "已停止";
+
+        public Skill(string name, int duration)
+        {
+            Name = name;
+            Duration = duration;
+            Reset();
+        }
+
+        public void Start(long now)
+        {
+            Reset();
+            deadline = now + Duration * 1000L;
+            Running = true;
+        }
+
+        public void Reset()
+        {
+            Remaining = Duration;
+            Running = false;
+            warned = false;
+        }
+
+        public void Stop() => Running = false;
+
+        public bool Update(long now)
+        {
+            if (!Running) return false;
+            Remaining = Math.Max(0, (int)Math.Ceiling((deadline - now) / 1000.0));
+            if (Remaining == 0) Stop();
+            if (!Running || Remaining > 10 || warned) return false;
+            warned = true;
+            return true;
+        }
+    }
+
+    internal sealed class TimerState
+    {
+        public readonly Skill[] Skills =
+        {
+            new Skill("魅惑", 90), new Skill("閃電", 30), new Skill("白蛇", 150),
+            new Skill("反盾停手", 110), new Skill("聖盾施放（活屍）", 120), new Skill("小怪", 180)
+        };
+
+        public bool SecondPhase { get; private set; }
+        public string Phase => SecondPhase ? "第二階段 · HP ≤ 50%" : "第一階段 · HP > 50%";
+        public void TogglePhase() => SecondPhase = !SecondPhase;
+
+        public string Advance(long now) =>
+            string.Join("、", Skills.Where(skill => skill.Update(now)).Select(skill => skill.Name));
+    }
+}

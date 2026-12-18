@@ -1,0 +1,99 @@
+Unicode true
+!include "MUI2.nsh"
+
+!ifndef VERSION
+  !define VERSION "2.0.0"
+!endif
+!define APP "Artale Arkarium Desktop"
+!define EXE "Artale-Arkarium-Desktop.exe"
+!define ICON "Artale-Arkarium-Desktop.ico"
+!define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ArtaleArkariumDesktop"
+
+Name "${APP}"
+OutFile "../Artale-Arkarium-Desktop-Setup-${VERSION}.exe"
+InstallDir "$LOCALAPPDATA\${APP}"
+InstallDirRegKey HKCU "${REGKEY}" "InstallLocation"
+RequestExecutionLevel user
+SetCompressor /SOLID lzma
+VIProductVersion "${VERSION}.0"
+
+!define MUI_ICON "../assets/arkarium-icon.ico"
+!define MUI_ABORTWARNING
+!define MUI_FINISHPAGE_RUN
+!define MUI_FINISHPAGE_RUN_FUNCTION OpenTimer
+!define MUI_FINISHPAGE_RUN_TEXT "$(LaunchTimer)"
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "TradChinese"
+!insertmacro MUI_LANGUAGE "English"
+
+LangString LaunchTimer ${LANG_TRADCHINESE} "開啟阿卡伊農桌面版"
+LangString LaunchTimer ${LANG_ENGLISH} "Open the Arkarium timer"
+LangString RemoveOld ${LANG_TRADCHINESE} "請先解除安裝舊版本，再選擇新的安裝路徑。"
+LangString RemoveOld ${LANG_ENGLISH} "Uninstall the existing version before choosing a new location."
+
+LangString FrameworkRequired ${LANG_TRADCHINESE} "桌面版需要 .NET Framework 4.8 或更新版本。請先透過 Windows Update 安裝。"
+LangString FrameworkRequired ${LANG_ENGLISH} "This desktop app requires .NET Framework 4.8 or later."
+
+VIAddVersionKey /LANG=${LANG_TRADCHINESE} "ProductName" "${APP}"
+VIAddVersionKey /LANG=${LANG_TRADCHINESE} "FileDescription" "${APP} 安裝程式"
+VIAddVersionKey /LANG=${LANG_TRADCHINESE} "FileVersion" "${VERSION}"
+VIAddVersionKey /LANG=${LANG_TRADCHINESE} "LegalCopyright" ""
+VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductName" "${APP}"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "FileDescription" "${APP} Setup"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "FileVersion" "${VERSION}"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "LegalCopyright" ""
+
+Function .onInit
+  ClearErrors
+  ReadRegDWORD $0 HKLM "SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full" "Release"
+  ${If} ${Errors}
+  ${OrIf} $0 < 528040
+    MessageBox MB_OK|MB_ICONSTOP "$(FrameworkRequired)"
+    Abort
+  ${EndIf}
+FunctionEnd
+
+Function .onVerifyInstDir
+  ReadRegStr $0 HKCU "${REGKEY}" "InstallLocation"
+  ${If} $0 != ""
+  ${AndIf} $0 != $INSTDIR
+    IfFileExists "$0\Uninstall-Artale-Arkarium-Desktop.exe" 0 allow
+    Abort "$(RemoveOld)"
+  ${EndIf}
+  allow:
+FunctionEnd
+
+Section "Install"
+  SetShellVarContext current
+  SetOutPath "$INSTDIR"
+  File "/oname=${EXE}" "../desktop/bin/Release/net48/${EXE}"
+  File "/oname=${ICON}" "../assets/arkarium-icon.ico"
+  WriteUninstaller "$INSTDIR\Uninstall-Artale-Arkarium-Desktop.exe"
+  CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${ICON}"
+  WriteRegStr HKCU "${REGKEY}" "DisplayName" "${APP}"
+  WriteRegStr HKCU "${REGKEY}" "DisplayIcon" "$INSTDIR\${ICON}"
+  WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "${REGKEY}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "${REGKEY}" "UninstallString" '$\"$INSTDIR\Uninstall-Artale-Arkarium-Desktop.exe$\"'
+  WriteRegDWORD HKCU "${REGKEY}" "NoModify" 1
+  WriteRegDWORD HKCU "${REGKEY}" "NoRepair" 1
+SectionEnd
+
+Function OpenTimer
+  ExecShell "open" "$INSTDIR\${EXE}"
+FunctionEnd
+
+Section "Uninstall"
+  SetShellVarContext current
+  Delete "$SMPROGRAMS\${APP}.lnk"
+  Delete "$INSTDIR\${EXE}"
+  Delete "$INSTDIR\${ICON}"
+  Delete "$INSTDIR\Uninstall-Artale-Arkarium-Desktop.exe"
+  RMDir "$INSTDIR"
+  DeleteRegKey HKCU "${REGKEY}"
+SectionEnd

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>Artale-Arkarium-Desktop</AssemblyName>
+    <ApplicationIcon>../assets/arkarium-icon.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Speech" />
+    <EmbeddedResource Include="arkarium.png" LogicalName="ArkariumPortrait" />
+    <EmbeddedResource Include="../assets/arkarium-icon.ico" LogicalName="ArkariumIcon" />
+  </ItemGroup>
+</Project>
