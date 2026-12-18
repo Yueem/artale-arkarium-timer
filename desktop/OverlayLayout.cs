@@ -37,7 +37,7 @@ namespace Artale.Desktop
             int columns = Columns(arrangement, count);
             int rows = Rows(columns, count);
             int width = arrangement == OverlayArrangement.Horizontal ? Math.Max(310, columns * 160 + 20) : columns == 1 ? 310 : 400;
-            int height = 107 + rows * 77;
+            int height = arrangement == OverlayArrangement.Horizontal ? 206 : 107 + rows * 77;
             return new Size(width, height);
         }
 
@@ -45,7 +45,8 @@ namespace Artale.Desktop
         {
             int columns = Columns(arrangement, count);
             int rows = Rows(columns, count);
-            return new Size(Math.Max(310, columns * 154 + 26), rows * 74 + 106);
+            int cardHeight = arrangement == OverlayArrangement.Horizontal ? 92 : 74;
+            return new Size(Math.Max(310, columns * 154 + 26), rows * cardHeight + 108);
         }
     }
 }

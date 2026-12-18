@@ -2,22 +2,22 @@
 
 在遊戲中看到阿卡伊農出招，**按一次對應鍵就開始倒數，下次出招再按同一鍵就從完整秒數重新倒數**。Windows 桌面版可在遊戲取得焦點時接收全域快捷鍵，並用置頂浮窗同步顯示倒數。
 
-**[⬇️ 下載 Windows 桌面版 v2.3.2（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.3.2/downloads/Artale-Arkarium-Desktop-Setup-2.3.2.exe)** · [📋 發行說明](../../releases/tag/v2.3.2)
+**[⬇️ 下載 Windows 桌面版 v2.3.3（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.3.3/downloads/Artale-Arkarium-Desktop-Setup-2.3.3.exe)** · [📋 發行說明](../../releases/tag/v2.3.3)
 
 ## 🪟 置頂浮窗（Windows 桌面版）
 
 1. 在主視窗點「浮動視窗」。
-2. 用浮窗底部的下拉選單切換 **橫排 6×1**（6 欄、1 列）、**豎排 1×6**（1 欄、6 列）或 **2×3**（2 欄、3 列）。
-3. 拖曳旁邊的滑桿調整不透明度。`100%` 為完全不透明，最低可調至 `30%`。關閉浮窗時會儲存版型和不透明度。
+2. 用浮窗底部顯示目前版型的按鈕開啟選單，切換 **橫排 6×1**（6 欄、1 列）、**豎排 1×6**（1 欄、6 列）或 **2×3**（2 欄、3 列）。
+3. 拖曳旁邊的滑桿調整不透明度。`100%` 為完全不透明，最低可調至 `30%`。滑桿內會顯示目前百分比。用 Tab 聚焦滑桿後，可用方向鍵調整。關閉浮窗時會儲存版型和不透明度。
 4. 拖曳四邊改變寬高，或拖曳任一角做斜向縮放。右下角也有專用把手。
 
 主視窗每張招式卡片右上角的眼睛可切換該招式是否顯示於浮窗。浮窗會自動補齊空格並記住選擇，隱藏的招式仍會計時、發出提醒，也可照常使用快捷鍵。可在主視窗重新開啟任何招式的眼睛。
 
-浮窗縮到最小仍會直接顯示六張卡片，沒有捲軸遮擋秒數。倒數狀態跟在各招式名稱後方，例如「魅惑　倒數中」。尚未開始的招式只顯示原始秒數和快捷鍵，並省略「待啟動」。浮窗以「活屍」顯示招式簡稱。切換階段、全部重置與停止可在「操作」選單找到。
+浮窗縮到最小仍會直接顯示六張卡片，沒有捲軸遮擋秒數。橫排縮到最小時會保留完整秒數。倒數狀態跟在各招式名稱後方，例如「魅惑　倒數中」。尚未開始的招式只顯示原始秒數和快捷鍵，並省略「待啟動」。浮窗以「活屍」顯示招式簡稱。切換階段、全部重置與停止可在「操作」選單找到。
 
 ## 📦 安裝與啟動
 
-1. 下載並執行 `Artale-Arkarium-Desktop-Setup-2.3.2.exe`，依安裝精靈選擇資料夾。
+1. 下載並執行 `Artale-Arkarium-Desktop-Setup-2.3.3.exe`，依安裝精靈選擇資料夾。
 2. 在安裝完成頁保留「建立桌面捷徑」的勾選，即可從桌面開啟 **Artale Arkarium Desktop**。也可從開始功能表啟動。需要 Windows 10／11 與 .NET Framework 4.8 或更新版本。
 3. 確認畫面顯示全域快捷鍵已啟用，再切回遊戲。可以將計時器最小化，或點「浮動視窗」保留置頂的小視窗。主視窗和浮窗都可拖曳邊緣調整大小，也可拖曳右下角把手斜向縮放。
 
@@ -65,6 +65,7 @@
 | [desktop/Program.cs](desktop/Program.cs) | 主視窗、浮窗控制項、透明度與全域按鍵 |
 | [desktop/CardLayout.cs](desktop/CardLayout.cs) | 卡片在不同視窗尺寸與 DPI 下的版面 |
 | [desktop/OverlayLayout.cs](desktop/OverlayLayout.cs) | 浮窗三種版型與縮放尺寸 |
+| [desktop/OverlayControls.cs](desktop/OverlayControls.cs) | 浮窗深色選單、透明度滑桿與鍵盤操作 |
 | [desktop/TimerState.cs](desktop/TimerState.cs) | 招式秒數、剩餘時間與 10 秒提醒判定 |
 | [desktop/Hotkeys.cs](desktop/Hotkeys.cs) | 按鍵設定、組合鍵與重複檢查 |
 | [assets/skills](assets/skills) | 依 F1 至 F6 編號的招式圖示 |
@@ -83,20 +84,16 @@ public void StartSkill(int index)
 浮窗滑桿的值是百分比，`ApplyOpacity` 會轉成 WinForms 使用的 0–1 不透明度。
 
 ```csharp
-private void ApplyOpacity()
-{
-    Opacity = transparency.Value / 100.0;
-    percent.Text = $"{transparency.Value}%";
-}
+private void ApplyOpacity() => Opacity = transparency.Value / 100.0;
 ```
 
 安裝 .NET SDK、.NET Framework 4.8 Developer Pack 與含繁體中文語系的 NSIS 3 後，在專案根目錄執行以下指令。
 
 ```powershell
 dotnet build desktop/Artale.Desktop.csproj -c Release
-makensis -WX -DVERSION=2.3.2 installer/desktop.nsi
+makensis -WX -DVERSION=2.3.3 installer/desktop.nsi
 ```
 
-安裝檔 `Artale-Arkarium-Desktop-Setup-2.3.2.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
+安裝檔 `Artale-Arkarium-Desktop-Setup-2.3.3.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
 
 <sub>玩家製作的非官方工具。角色圖示由提供的阿卡伊農圖片改製。</sub>

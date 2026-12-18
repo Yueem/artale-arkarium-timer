@@ -210,13 +210,7 @@ namespace Artale.Desktop
                 TextRenderer.DrawText(g, shortcut, detailFont, keyBounds, accent, CardText | TextFormatFlags.HorizontalCenter);
             }
 
-            string remaining = skill.Remaining.ToString();
-            var numberFont = numberFonts.FirstOrDefault(font =>
-            {
-                var size = TextRenderer.MeasureText(g, remaining, font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
-                return size.Width <= layout.Number.Width && size.Height <= layout.Number.Height;
-            }) ?? numberFonts[numberFonts.Length - 1];
-            TextRenderer.DrawText(g, remaining, numberFont, layout.Number, imminent ? accent : Theme.Text, CardText);
+            DrawRemaining(g, layout.Number, imminent ? accent : Theme.Text);
             if (!compact && layout.Status.Height > 0)
             {
                 string status = skill.Status;
@@ -236,6 +230,30 @@ namespace Artale.Desktop
                 using (var brush = new SolidBrush(accent))
                     g.FillPath(brush, path);
             }
+        }
+
+        private void DrawRemaining(Graphics graphics, Rectangle bounds, Color color)
+        {
+            if (bounds.Width < 1 || bounds.Height < 1) return;
+            const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter |
+                TextFormatFlags.NoPrefix | TextFormatFlags.PreserveGraphicsClipping;
+            var unconstrained = new Size(int.MaxValue, int.MaxValue);
+            string remaining = skill.Remaining.ToString();
+            foreach (var font in numberFonts)
+            {
+                Size fit = TextRenderer.MeasureText(graphics, remaining, font, unconstrained, flags);
+                if (fit.Width > bounds.Width || fit.Height > bounds.Height) continue;
+                TextRenderer.DrawText(graphics, remaining, font, bounds, color, flags);
+                return;
+            }
+
+            var smallest = numberFonts[numberFonts.Length - 1];
+            Size measured = TextRenderer.MeasureText(graphics, remaining, smallest, unconstrained, flags);
+            float scale = Math.Min(bounds.Width / (float)Math.Max(1, measured.Width),
+                bounds.Height / (float)Math.Max(1, measured.Height));
+            float adjustedSize = Math.Max(1, smallest.SizeInPoints * scale * .9f);
+            using (var fitted = new Font(smallest.FontFamily, adjustedSize, smallest.Style))
+                TextRenderer.DrawText(graphics, remaining, fitted, bounds, color, flags);
         }
 
         protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
@@ -621,13 +639,15 @@ namespace Artale.Desktop
             Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.Muted,
             Text = "請在主視窗用眼睛按鈕選擇浮窗招式。"
         };
-        private readonly ComboBox arrangement = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 78 };
-        private readonly TrackBar transparency = new TrackBar
+        private static readonly string[] ArrangementNames = { "2×3", "橫排", "豎排" };
+        private readonly OverlayOpacitySlider transparency = new OverlayOpacitySlider();
+        private OverlayArrangement arrangement;
+
+        private static ContextMenuStrip CreateMenu() => new ContextMenuStrip
         {
-            AutoSize = false, Height = 23, Width = 67, Minimum = 30, Maximum = 100,
-            SmallChange = 5, LargeChange = 10, TickStyle = TickStyle.None, Margin = new Padding(2, 2, 0, 1)
+            Renderer = new ToolStripProfessionalRenderer(new OverlayMenuColors()),
+            ForeColor = Theme.Text
         };
-        private readonly Label percent = Theme.Label("", Theme.Text);
 
         public OverlayWindow(TimerState state, MainWindow main) : base(state, main, true)
         {
@@ -637,11 +657,8 @@ namespace Artale.Desktop
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
 
-            arrangement.Items.AddRange(new object[] { "2×3", "橫排", "豎排" });
-            arrangement.AccessibleName = "浮窗排版";
-            arrangement.SelectedIndex = MainWindow.ReadIntSetting("OverlayArrangement", 0, 0, 2);
-            transparency.AccessibleName = "浮窗不透明度";
-            transparency.Value = MainWindow.ReadIntSetting("OverlayOpacity", 100, 30, 100);
+            arrangement = (OverlayArrangement)MainWindow.ReadIntSetting("OverlayArrangement", 0, 0, 2);
+            transparency.Value = MainWindow.ReadIntSetting("OverlayOpacity", 100, OverlayOpacitySlider.Minimum, OverlayOpacitySlider.Maximum);
             ApplyOpacity();
 
             var layout = new TableLayoutPanel
@@ -662,15 +679,34 @@ namespace Artale.Desktop
             layout.Controls.Add(grid, 0, 2);
 
             var tools = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(4, 3, 20, 0) };
-            tools.Controls.Add(arrangement);
+            var layoutMenu = CreateMenu();
+            Button layoutButton = null;
+            layoutButton = Theme.Button(ArrangementNames[(int)arrangement] + " ▾", () =>
+                layoutMenu.Show(layoutButton, new Point(0, layoutButton.Height)));
+            layoutButton.AccessibleName = "浮窗排版";
+            layoutButton.AccessibleDescription = ArrangementNames[(int)arrangement];
+            for (int i = 0; i < ArrangementNames.Length; i++)
+            {
+                var mode = (OverlayArrangement)i;
+                var option = new ToolStripMenuItem(ArrangementNames[i]) { Checked = mode == arrangement, ForeColor = Theme.Text };
+                option.Click += (sender, args) =>
+                {
+                    if (mode == arrangement) return;
+                    arrangement = mode;
+                    foreach (ToolStripMenuItem item in layoutMenu.Items) item.Checked = item == option;
+                    layoutButton.Text = ArrangementNames[(int)mode] + " ▾";
+                    layoutButton.AccessibleDescription = ArrangementNames[(int)mode];
+                    ApplyArrangement(initial: false);
+                };
+                layoutMenu.Items.Add(option);
+            }
+            tools.Controls.Add(layoutButton);
             tools.Controls.Add(transparency);
-            percent.Margin = new Padding(1, 5, 5, 3);
-            tools.Controls.Add(percent);
             var hint = new ToolTip();
             hint.SetToolTip(transparency, "浮窗不透明度（30%–100%）");
-            hint.SetToolTip(arrangement, "切換橫排、豎排或 2×3");
-            tools.Disposed += (sender, args) => hint.Dispose();
-            var menu = new ContextMenuStrip();
+            hint.SetToolTip(layoutButton, "切換橫排、豎排或 2×3");
+            tools.Disposed += (sender, args) => { hint.Dispose(); layoutMenu.Dispose(); };
+            var menu = CreateMenu();
             menu.Items.Add("切換階段（F7）", null, (sender, args) => main.TogglePhase());
             menu.Items.Add("全部重置（F12）", null, (sender, args) => main.Reset());
             menu.Items.Add("停止（Pause）", null, (sender, args) => main.Stop());
@@ -687,7 +723,6 @@ namespace Artale.Desktop
                 ApplyArrangement(initial: true);
                 AddResizeGrip();
             };
-            arrangement.SelectedIndexChanged += (sender, args) => ApplyArrangement(initial: false);
             transparency.ValueChanged += (sender, args) => ApplyOpacity();
             RefreshTimers();
         }
@@ -696,7 +731,7 @@ namespace Artale.Desktop
 
         private void ApplyArrangement(bool initial)
         {
-            var mode = (OverlayArrangement)arrangement.SelectedIndex;
+            var mode = arrangement;
             Rectangle workArea = (initial ? Screen.FromControl(main) : Screen.FromControl(this)).WorkingArea;
             int[] visible = OverlayLayout.VisibleIndices(main.OverlaySkillMask);
             Size preferred = LogicalToDeviceUnits(OverlayLayout.PreferredSize(mode, visible.Length));
@@ -716,15 +751,11 @@ namespace Artale.Desktop
             ArrangeCards(grid, columns, tiles);
         }
 
-        private void ApplyOpacity()
-        {
-            Opacity = transparency.Value / 100.0;
-            percent.Text = $"{transparency.Value}%";
-        }
+        private void ApplyOpacity() => Opacity = transparency.Value / 100.0;
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            main.SaveSetting("OverlayArrangement", arrangement.SelectedIndex);
+            main.SaveSetting("OverlayArrangement", (int)arrangement);
             main.SaveSetting("OverlayOpacity", transparency.Value);
             base.OnFormClosed(e);
         }
