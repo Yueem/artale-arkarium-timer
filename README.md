@@ -4,12 +4,14 @@
 
 **[⬇️ 下載 Windows 桌面版 v2.3.0（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.3.0/downloads/Artale-Arkarium-Desktop-Setup-2.3.0.exe)** · [📋 發行說明](../../releases/tag/v2.3.0) · [🌐 網頁版 HTML](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.3.0/index.html)
 
-## ✨ v2.3.0 桌面浮窗更新
+## 🪟 置頂浮窗（Windows 桌面版）
 
-- 底部選單可切換 **橫排 6×1**（6 欄、1 列）、**豎排 1×6**（1 欄、6 列）與 **2×3**（2 欄、3 列）。
-- 底部滑桿可將浮窗不透明度調到 **30%–100%**，右側會顯示目前百分比。闔上浮窗後會記住版型與透明度。
-- 浮窗可拖曳四邊或四角縮放，右下角也有拖曳把手。「操作」選單保留切換階段、全部重置與停止。
-- 浮窗把「活屍（聖盾釋放）」簡化為「活屍」，並隱藏「待啟動」。快捷鍵有獨立顯示空間。
+1. 在主視窗點「浮動視窗」。
+2. 用浮窗底部的下拉選單切換 **橫排 6×1**（6 欄、1 列）、**豎排 1×6**（1 欄、6 列）或 **2×3**（2 欄、3 列）。
+3. 拖曳旁邊的滑桿調整不透明度。`100%` 為完全不透明，最低可調至 `30%`。關閉浮窗時會儲存版型和不透明度。
+4. 拖曳四邊改變寬高，或拖曳任一角做斜向縮放。右下角也有專用把手。
+
+浮窗只顯示「活屍」簡稱。尚未開始的招式會顯示原始秒數和快捷鍵，省略「待啟動」標籤。切換階段、全部重置與停止可在「操作」選單找到。
 
 ## 📦 安裝與啟動
 
@@ -64,7 +66,7 @@
 
 | 路徑 | 用途 |
 | --- | --- |
-| [desktop/Program.cs](desktop/Program.cs) | 主視窗、置頂浮窗、全域按鍵與語音 |
+| [desktop/Program.cs](desktop/Program.cs) | 主視窗、浮窗控制項、透明度與全域按鍵 |
 | [desktop/CardLayout.cs](desktop/CardLayout.cs) | 卡片在不同視窗尺寸與 DPI 下的版面 |
 | [desktop/OverlayLayout.cs](desktop/OverlayLayout.cs) | 浮窗三種版型與縮放尺寸 |
 | [desktop/TimerState.cs](desktop/TimerState.cs) | 招式秒數、剩餘時間與 10 秒提醒判定 |
@@ -80,6 +82,16 @@ public void StartSkill(int index)
 {
     State.Skills[index].Start(clock.ElapsedMilliseconds);
     RefreshBoth();
+}
+```
+
+浮窗滑桿的值是百分比，`ApplyOpacity` 會轉成 WinForms 使用的 0–1 不透明度。
+
+```csharp
+private void ApplyOpacity()
+{
+    Opacity = transparency.Value / 100.0;
+    percent.Text = $"{transparency.Value}%";
 }
 ```
 
