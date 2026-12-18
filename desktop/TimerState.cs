@@ -8,6 +8,7 @@ namespace Artale.Desktop
         public readonly string Name;
         public readonly int Duration;
         public readonly string CompactName;
+        public readonly string NarrowName;
         public bool IsIdle => !Running && Remaining == Duration;
         public int Remaining { get; private set; }
         public bool Running { get; private set; }
@@ -17,10 +18,11 @@ namespace Artale.Desktop
         public string Status => Running ? (Remaining <= 10 ? "即將來臨" : "倒數中")
             : Remaining == 0 ? "等待實際出招" : Remaining == Duration ? "待啟動" : "已停止";
 
-        public Skill(string name, int duration, string compactName = null)
+        public Skill(string name, int duration, string compactName = null, string narrowName = null)
         {
             Name = name;
             CompactName = compactName ?? name;
+            NarrowName = narrowName ?? CompactName;
             Duration = duration;
             Reset();
         }
@@ -57,7 +59,7 @@ namespace Artale.Desktop
         public readonly Skill[] Skills =
         {
             new Skill("魅惑", 90), new Skill("閃電", 30), new Skill("白蛇", 150),
-            new Skill("反盾停手", 110), new Skill("活屍（聖盾釋放）", 120, "活屍"), new Skill("異界的祭祀", 180)
+            new Skill("反盾停手", 110, narrowName: "反盾"), new Skill("活屍（聖盾釋放）", 120, "活屍"), new Skill("異界的祭祀", 180, narrowName: "祭祀")
         };
 
         public int RunningCount => Skills.Count(skill => skill.Running);

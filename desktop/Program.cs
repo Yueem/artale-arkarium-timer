@@ -179,10 +179,12 @@ namespace Artale.Desktop
             }
             Font detailFont = compactDetailFont ?? Font;
             Color statusColor = skill.Running || due ? accent : Theme.Muted;
+            string displayedName = layout.Narrow ? skill.NarrowName : compact ? skill.CompactName : skill.Name;
+            Font nameFont = layout.Narrow ? detailFont : titleFont;
             if (compact && !skill.IsIdle)
             {
                 string description = imminent ? "快出招" : due ? "待出招" : skill.Running ? "倒數中" : "已停止";
-                int nameWidth = TextRenderer.MeasureText(g, skill.CompactName, titleFont, Size.Empty, CardText).Width;
+                int nameWidth = TextRenderer.MeasureText(g, displayedName, nameFont, Size.Empty, CardText).Width;
                 int descriptionWidth = TextRenderer.MeasureText(g, description, detailFont, Size.Empty, CardText).Width;
                 int headingGap = LogicalToDeviceUnits(5);
                 if (nameWidth + headingGap + descriptionWidth > layout.Title.Width)
@@ -190,27 +192,35 @@ namespace Artale.Desktop
                     description = imminent ? "將至" : due ? "待放" : skill.Running ? "倒數" : "停止";
                     descriptionWidth = TextRenderer.MeasureText(g, description, detailFont, Size.Empty, CardText).Width;
                 }
+                if (layout.Narrow)
+                {
+                    headingGap = LogicalToDeviceUnits(2);
+                    description = imminent ? "近" : due ? "待" : skill.Running ? "計" : "停";
+                    descriptionWidth = TextRenderer.MeasureText(g, description, detailFont, Size.Empty, CardText).Width;
+                }
                 var heading = CardLayout.SplitHeading(layout.Title, nameWidth, descriptionWidth, headingGap);
-                TextRenderer.DrawText(g, skill.CompactName, titleFont, heading.Name, Theme.Text, CardText);
+                TextRenderer.DrawText(g, displayedName, nameFont, heading.Name, Theme.Text, CardText);
                 TextRenderer.DrawText(g, description, detailFont, heading.Description, statusColor, CardText);
             }
             else
             {
-                TextRenderer.DrawText(g, compact ? skill.CompactName : skill.Name, titleFont, title, Theme.Text, CardText);
+                TextRenderer.DrawText(g, displayedName, nameFont, title, Theme.Text, CardText);
             }
 
             if (layout.Shortcut.Width > 0 && layout.Shortcut.Height > 0)
             {
                 int keyWidth = Math.Min(layout.Shortcut.Width,
                     TextRenderer.MeasureText(g, shortcut, detailFont).Width + LogicalToDeviceUnits(10));
-                var keyBounds = new Rectangle(layout.Shortcut.Right - keyWidth, layout.Shortcut.Y, keyWidth, layout.Shortcut.Height);
+                int keyLeft = layout.Narrow ? layout.Shortcut.Left + (layout.Shortcut.Width - keyWidth) / 2 : layout.Shortcut.Right - keyWidth;
+                var keyBounds = new Rectangle(keyLeft, layout.Shortcut.Y, keyWidth, layout.Shortcut.Height);
                 using (var path = Theme.Rounded(keyBounds, 5))
                 using (var brush = new SolidBrush(Color.FromArgb(24, 18, 29)))
                     g.FillPath(brush, path);
-                TextRenderer.DrawText(g, shortcut, detailFont, keyBounds, accent, CardText | TextFormatFlags.HorizontalCenter);
+                if (layout.Narrow) DrawFittedShortcut(g, keyBounds, detailFont, accent);
+                else TextRenderer.DrawText(g, shortcut, detailFont, keyBounds, accent, CardText | TextFormatFlags.HorizontalCenter);
             }
 
-            DrawRemaining(g, layout.Number, imminent ? accent : Theme.Text);
+            DrawRemaining(g, layout.Number, imminent ? accent : Theme.Text, layout.Narrow);
             if (!compact && layout.Status.Height > 0)
             {
                 string status = skill.Status;
@@ -232,11 +242,27 @@ namespace Artale.Desktop
             }
         }
 
-        private void DrawRemaining(Graphics graphics, Rectangle bounds, Color color)
+        private void DrawFittedShortcut(Graphics graphics, Rectangle bounds, Font font, Color color)
+        {
+            const TextFormatFlags flags = CardText | TextFormatFlags.HorizontalCenter;
+            int measured = TextRenderer.MeasureText(graphics, shortcut, font, new Size(int.MaxValue, int.MaxValue), flags).Width;
+            if (measured <= bounds.Width)
+            {
+                TextRenderer.DrawText(graphics, shortcut, font, bounds, color, flags);
+                return;
+            }
+
+            float adjustedSize = Math.Max(5, font.SizeInPoints * bounds.Width / measured * .94f);
+            using (var fitted = new Font(font.FontFamily, adjustedSize, font.Style))
+                TextRenderer.DrawText(graphics, shortcut, fitted, bounds, color, flags);
+        }
+
+        private void DrawRemaining(Graphics graphics, Rectangle bounds, Color color, bool centered)
         {
             if (bounds.Width < 1 || bounds.Height < 1) return;
-            const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter |
+            var flags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter |
                 TextFormatFlags.NoPrefix | TextFormatFlags.PreserveGraphicsClipping;
+            if (centered) flags |= TextFormatFlags.HorizontalCenter;
             var unconstrained = new Size(int.MaxValue, int.MaxValue);
             string remaining = skill.Remaining.ToString();
             foreach (var font in numberFonts)
