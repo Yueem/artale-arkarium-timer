@@ -791,13 +791,11 @@ namespace Artale.Desktop
         private readonly Timer ticker = new Timer { Interval = 100 };
         private readonly Label notice = Theme.Label("", Theme.Muted);
         private readonly Label hotkeyStatus = Theme.Label("", Theme.Muted);
-        private readonly ComboBox hotkeyMode = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 205 };
         private readonly CheckBox voice = new CheckBox { Text = "語音提醒", Checked = true, AutoSize = true, Margin = new Padding(0, 6, 14, 4) };
         private readonly bool[] registered = new bool[6];
         private Keys[] bindings = ReadBindings();
         public int OverlaySkillMask { get; private set; } = ReadIntSetting("OverlaySkillMask",
             OverlayLayout.AllSkillsMask, 0, OverlayLayout.AllSkillsMask);
-        private int activeMode;
         private string[] shortcutLabels;
         private OverlayWindow overlay;
         private SpeechSynthesizer synthesizer;
@@ -837,28 +835,7 @@ namespace Artale.Desktop
             layout.Controls.Add(CardGrid(3), 0, 4);
 
             var options = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(4, 7, 4, 0) };
-            hotkeyMode.Items.AddRange(new object[] { "全域 · 使用設定按鍵", "全域 · 加上 Ctrl＋Shift", "僅在計時器內" });
-            activeMode = ReadHotkeyMode();
-            if (Hotkeys.HasConflict(bindings, activeMode)) activeMode = 0;
-            hotkeyMode.SelectedIndex = activeMode;
             UpdateShortcutLabels();
-            hotkeyMode.SelectedIndexChanged += (sender, args) =>
-            {
-                int mode = hotkeyMode.SelectedIndex;
-                if (mode == activeMode) return;
-                if (Hotkeys.HasConflict(bindings, mode))
-                {
-                    hotkeyMode.SelectedIndex = activeMode;
-                    notice.Text = "這個模式會讓兩個招式共用按鍵，請先到按鍵設定修改。";
-                    return;
-                }
-                activeMode = mode;
-                SaveSetting("HotkeyMode", activeMode);
-                ConfigureHotkeys();
-            };
-            options.Controls.Add(Theme.Label("快捷鍵模式", Theme.Text));
-            hotkeyMode.AccessibleName = "快捷鍵模式";
-            options.Controls.Add(hotkeyMode);
             options.Controls.Add(Theme.Button("按鍵設定", EditHotkeys));
             options.Controls.Add(voice);
             options.Controls.Add(Theme.Button("試聽", () => Speak("語音測試，阿卡伊農的招式即將來臨。")));
@@ -1019,8 +996,6 @@ namespace Artale.Desktop
             overlay.Show();
         }
 
-        private static int ReadHotkeyMode() => ReadIntSetting("HotkeyMode", 0, 0, 2);
-
         internal static int ReadIntSetting(string name, int fallback, int minimum, int maximum)
         {
             try
@@ -1050,7 +1025,7 @@ namespace Artale.Desktop
                                 return Hotkeys.Defaults();
                             result[i] = (Keys)value;
                         }
-                        if (!Hotkeys.HasConflict(result, 0)) return result;
+                        if (!Hotkeys.HasConflict(result)) return result;
                     }
                 }
             }
@@ -1072,26 +1047,18 @@ namespace Artale.Desktop
             return false;
         }
 
-        private Keys EffectiveKey(int index) => Hotkeys.Effective(bindings[index], activeMode);
-
-        private void UpdateShortcutLabels() => shortcutLabels = bindings
-            .Select((key, index) => Hotkeys.Name(EffectiveKey(index))).ToArray();
+        private void UpdateShortcutLabels() => shortcutLabels = bindings.Select(Hotkeys.Name).ToArray();
 
         public string ShortcutLabel(int index) => shortcutLabels[index];
 
-        public int SkillForShortcut(Keys key)
-        {
-            for (int i = 0; i < bindings.Length; i++)
-                if (EffectiveKey(i) == key) return i;
-            return -1;
-        }
+        public int SkillForShortcut(Keys key) => Array.IndexOf(bindings, key);
 
         private void EditHotkeys()
         {
             UnregisterHotkeys();
             try
             {
-                using (var dialog = new HotkeyDialog(State.Skills, bindings, activeMode))
+                using (var dialog = new HotkeyDialog(State.Skills, bindings))
                 {
                     dialog.TopMost = overlay != null;
                     if (dialog.ShowDialog(this) != DialogResult.OK) return;
@@ -1111,21 +1078,16 @@ namespace Artale.Desktop
             UnregisterHotkeys();
             UpdateShortcutLabels();
             RefreshBoth();
-            if (activeMode == 2)
-            {
-                hotkeyStatus.Text = "自訂按鍵只在計時器或浮窗取得焦點時生效。";
-                return;
-            }
             for (int i = 0; i < registered.Length; i++)
             {
-                Keys key = EffectiveKey(i);
+                Keys key = bindings[i];
                 registered[i] = RegisterHotKey(Handle, FirstHotkey + i, NoRepeat | Hotkeys.WindowsModifiers(key),
                     (uint)(key & Keys.KeyCode));
             }
             var unavailable = registered.Select((ok, i) => ok ? null : ShortcutLabel(i)).Where(key => key != null).ToArray();
             hotkeyStatus.Text = unavailable.Length == 0
                 ? "全域快捷鍵已啟用。遊戲視窗取得焦點時也能操作。"
-                : "無法註冊 " + string.Join("、", unavailable) + "。請更換按鍵或點擊招式卡片。";
+                : "無法註冊 " + string.Join("、", unavailable) + "。請到「按鍵設定」更換，或點擊招式卡片。";
         }
 
         private void UnregisterHotkeys()
@@ -1147,7 +1109,7 @@ namespace Artale.Desktop
                 if (index >= 0 && index < registered.Length && registered[index])
                 {
                     long packed = message.LParam.ToInt64();
-                    Keys key = EffectiveKey(index);
+                    Keys key = bindings[index];
                     if ((packed & 0x0007) == Hotkeys.WindowsModifiers(key) &&
                         ((packed >> 16) & 0xffff) == (long)(key & Keys.KeyCode))
                         StartSkill(index);

@@ -7,11 +7,7 @@ namespace Artale.Desktop
 {
     internal static class Hotkeys
     {
-        public const Keys GlobalPrefix = Keys.Control | Keys.Shift;
-
         public static Keys[] Defaults() => Enumerable.Range(0, 6).Select(index => Keys.F1 + index).ToArray();
-
-        public static Keys Effective(Keys binding, int mode) => mode == 1 ? binding | GlobalPrefix : binding;
 
         public static bool IsSupported(Keys binding)
         {
@@ -23,9 +19,7 @@ namespace Artale.Desktop
                 (key >= Keys.NumPad0 && key <= Keys.NumPad9) || (key >= Keys.F1 && key <= Keys.F24);
         }
 
-        public static bool HasConflict(Keys[] bindings, int mode) =>
-            bindings.Distinct().Count() != bindings.Length ||
-            bindings.Select(binding => Effective(binding, mode)).Distinct().Count() != bindings.Length;
+        public static bool HasConflict(Keys[] bindings) => bindings.Distinct().Count() != bindings.Length;
 
         public static uint WindowsModifiers(Keys binding)
         {
@@ -54,12 +48,10 @@ namespace Artale.Desktop
         public readonly Keys[] Bindings;
         private readonly Button[] buttons;
         private readonly Label feedback = Theme.Label("", Theme.Accent);
-        private readonly int mode;
         private int capturing = -1;
 
-        public HotkeyDialog(Skill[] skills, Keys[] bindings, int mode)
+        public HotkeyDialog(Skill[] skills, Keys[] bindings)
         {
-            this.mode = mode;
             Bindings = (Keys[])bindings.Clone();
             Text = "招式快捷鍵設定";
             StartPosition = FormStartPosition.CenterParent;
@@ -77,7 +69,7 @@ namespace Artale.Desktop
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-            var intro = Theme.Label("點選招式的按鍵，再按下想使用的鍵。\n支援英數字、數字鍵盤與功能鍵，可搭配 Ctrl、Alt、Shift。", Theme.Muted);
+            var intro = Theme.Label("所有招式按鍵皆為全域快捷鍵，請按下想使用的鍵。\n支援英數字、數字鍵盤與功能鍵，可搭配 Ctrl、Alt、Shift。", Theme.Muted);
             layout.Controls.Add(intro, 0, 0);
             layout.SetColumnSpan(intro, 2);
             buttons = skills.Select((skill, index) =>
@@ -103,9 +95,9 @@ namespace Artale.Desktop
             var actions = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, WrapContents = false };
             var save = Theme.Button("儲存", () =>
             {
-                if (Hotkeys.HasConflict(Bindings, mode))
+                if (Hotkeys.HasConflict(Bindings))
                 {
-                    feedback.Text = "各招式需要不同的按鍵，也請檢查目前模式加上的修飾鍵。";
+                    feedback.Text = "各招式需要不同的按鍵。";
                     return;
                 }
                 DialogResult = DialogResult.OK;
@@ -155,7 +147,7 @@ namespace Artale.Desktop
             }
             Bindings[capturing] = keyData;
             capturing = -1;
-            feedback.Text = mode == 1 ? "全域模式會額外加上 Ctrl＋Shift。" : "";
+            feedback.Text = "";
             ShowBindings();
             return true;
         }

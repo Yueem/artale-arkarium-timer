@@ -2,7 +2,7 @@
 
 在遊戲中看到阿卡伊農出招，**按一次對應鍵就開始倒數，下次出招再按同一鍵就從完整秒數重新倒數**。Windows 桌面版可在遊戲取得焦點時接收全域快捷鍵，並用置頂浮窗同步顯示倒數。
 
-**[⬇️ 下載 Windows 桌面版 v2.3.3（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.3.3/downloads/Artale-Arkarium-Desktop-Setup-2.3.3.exe)** · [📋 發行說明](../../releases/tag/v2.3.3)
+**[⬇️ 下載 Windows 桌面版 v2.3.4（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.3.4/downloads/Artale-Arkarium-Desktop-Setup-2.3.4.exe)** · [📋 發行說明](../../releases/tag/v2.3.4)
 
 ## 🪟 置頂浮窗（Windows 桌面版）
 
@@ -17,7 +17,7 @@
 
 ## 📦 安裝與啟動
 
-1. 下載並執行 `Artale-Arkarium-Desktop-Setup-2.3.3.exe`，依安裝精靈選擇資料夾。
+1. 下載並執行 `Artale-Arkarium-Desktop-Setup-2.3.4.exe`，依安裝精靈選擇資料夾。
 2. 在安裝完成頁保留「建立桌面捷徑」的勾選，即可從桌面開啟 **Artale Arkarium Desktop**。也可從開始功能表啟動。需要 Windows 10／11 與 .NET Framework 4.8 或更新版本。
 3. 確認畫面顯示全域快捷鍵已啟用，再切回遊戲。可以將計時器最小化，或點「浮動視窗」保留置頂的小視窗。主視窗和浮窗都可拖曳邊緣調整大小，也可拖曳右下角把手斜向縮放。
 
@@ -25,13 +25,9 @@
 
 在主視窗點「按鍵設定」，再點要修改的招式並按下新鍵。支援英數字、數字鍵盤與功能鍵，可搭配 Ctrl、Alt、Shift。按「儲存」套用，主視窗與浮窗會同步更新。設定會保留到下次啟動，按「恢復預設」可回到 F1–F6。
 
-| 模式 | 怎麼用 |
-| --- | --- |
-| **全域 · 使用設定按鍵（預設）** | 切回遊戲後直接按設定的鍵。預設為 F1–F6。 |
-| **全域 · 加上 Ctrl＋Shift** | 在設定的鍵上加 Ctrl＋Shift，讓遊戲可繼續使用單獨的按鍵。 |
-| **僅在計時器內** | 在主視窗或浮窗取得焦點時按設定的鍵。 |
+每個招式的快捷鍵都會註冊為全域快捷鍵，切回遊戲後可直接按設定的鍵。若畫面提示某個鍵無法註冊，請到「按鍵設定」改用其他按鍵或組合鍵，也可用滑鼠點擊招式卡片。
 
-如果畫面提示按鍵已被占用，可切換快捷鍵模式，也可以直接點擊招式卡片。
+升級時會沿用各招式已儲存的按鍵。曾使用舊版的 Ctrl＋Shift 模式，可以在「按鍵設定」直接按下所需的完整組合鍵。
 
 | 按鍵 | 招式 | 完整倒數 |
 | --- | --- | ---: |
@@ -53,7 +49,7 @@
 
 1. **第一次出招**　看到 Boss 放招後，按一次對應鍵或點一下卡片。每招各自倒數，可以同時啟動多招。
 2. **再次出招**　等到實際看到同一招，再按同一鍵做下一輪校準。倒數到零會停在等待狀態。
-3. **切到遊戲**　桌面版可開啟置頂浮窗，再切回遊戲測試全域快捷鍵。如果遊戲需要使用單獨的 F 鍵，請切到 Ctrl＋Shift 模式。
+3. **切到遊戲**　桌面版可開啟置頂浮窗，再切回遊戲測試全域快捷鍵。如果遊戲需要使用單獨的 F 鍵，可在「按鍵設定」直接錄入 Ctrl＋Shift＋功能鍵等組合。
 4. **提醒聽不到**　先按「試聽」，確認系統音量與中文語音設定。桌面版找不到可用的中文語音時會使用提示音。
 
 ## 💻 桌面版原始碼與打包
@@ -91,9 +87,9 @@ private void ApplyOpacity() => Opacity = transparency.Value / 100.0;
 
 ```powershell
 dotnet build desktop/Artale.Desktop.csproj -c Release
-makensis -WX -DVERSION=2.3.3 installer/desktop.nsi
+makensis -WX -DVERSION=2.3.4 installer/desktop.nsi
 ```
 
-安裝檔 `Artale-Arkarium-Desktop-Setup-2.3.3.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
+安裝檔 `Artale-Arkarium-Desktop-Setup-2.3.4.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
 
 <sub>玩家製作的非官方工具。角色圖示由提供的阿卡伊農圖片改製。</sub>
