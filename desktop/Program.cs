@@ -102,7 +102,9 @@ namespace Artale.Desktop
         private readonly bool compact;
         private readonly int index;
         private readonly Font titleFont;
-        private readonly Font numberFont;
+        private readonly Font[] numberFonts;
+        private const TextFormatFlags CardText = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine |
+            TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis;
         private string previousLabel;
 
         public SkillCard(Skill skill, int index, bool compact, Action start)
@@ -111,8 +113,9 @@ namespace Artale.Desktop
             this.index = index;
             this.compact = compact;
             titleFont = new Font("Microsoft JhengHei UI", compact ? 10 : 12, FontStyle.Bold);
-            numberFont = new Font("Consolas", compact ? 21 : 32, FontStyle.Bold);
-            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+            numberFonts = (compact ? new[] { 23, 19, 15, 12 } : new[] { 32, 25, 20, 15, 12 })
+                .Select(size => new Font("Consolas", size, FontStyle.Bold)).ToArray();
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Dock = DockStyle.Fill;
             Margin = new Padding(4);
             Click += (sender, args) => start();
@@ -134,9 +137,8 @@ namespace Artale.Desktop
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            int inset = compact ? 10 : 15;
             int width = ClientSize.Width, height = ClientSize.Height;
-            if (width < inset * 2 + 4 || height < 45) return;
+            if (width < 40 || height < 45) return;
             bool imminent = skill.Running && skill.Remaining <= 10;
             Color accent = imminent ? Theme.Accent : Theme.SkillColors[index];
             g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -150,34 +152,38 @@ namespace Artale.Desktop
                 g.DrawPath(border, outline);
             }
 
-            int titleStart = inset;
-            if (!compact)
+            var layout = new CardLayout(ClientSize, DeviceDpi, compact);
+            if (layout.Symbol.Width > 0)
             {
-                var badge = new Rectangle(inset, inset, 32, 30);
-                using (var path = Theme.Rounded(badge, 7))
+                using (var path = Theme.Rounded(layout.Symbol, 7))
                 using (var brush = new SolidBrush(Color.FromArgb(42, accent)))
                     g.FillPath(brush, path);
-                TextRenderer.DrawText(g, Symbols[index], titleFont, badge, accent,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-                titleStart += 40;
+                TextRenderer.DrawText(g, Symbols[index], titleFont, layout.Symbol, accent,
+                    CardText | TextFormatFlags.HorizontalCenter);
             }
-            TextRenderer.DrawText(g, skill.Name, titleFont, new Rectangle(titleStart, inset + (compact ? 0 : 5), width - titleStart - inset, 24),
-                Theme.Text, TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, skill.Name, titleFont, layout.Title, Theme.Text, CardText);
 
-            int badgeTop = compact ? 35 : 48;
-            int keyboardWidth = Math.Min(width - 2 * inset, TextRenderer.MeasureText(shortcut, Font).Width + 12);
-            var keyBounds = new Rectangle(width - inset - keyboardWidth, badgeTop, keyboardWidth, 21);
-            using (var path = Theme.Rounded(keyBounds, 5))
-            using (var brush = new SolidBrush(Color.FromArgb(24, 18, 29)))
-                g.FillPath(brush, path);
-            TextRenderer.DrawText(g, shortcut, Font, keyBounds, accent,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            if (layout.Shortcut.Width > 0 && layout.Shortcut.Height > 0)
+            {
+                int keyWidth = Math.Min(layout.Shortcut.Width,
+                    TextRenderer.MeasureText(g, shortcut, Font).Width + LogicalToDeviceUnits(10));
+                var keyBounds = new Rectangle(layout.Shortcut.Right - keyWidth, layout.Shortcut.Y, keyWidth, layout.Shortcut.Height);
+                using (var path = Theme.Rounded(keyBounds, 5))
+                using (var brush = new SolidBrush(Color.FromArgb(24, 18, 29)))
+                    g.FillPath(brush, path);
+                TextRenderer.DrawText(g, shortcut, Font, keyBounds, accent, CardText | TextFormatFlags.HorizontalCenter);
+            }
 
-            TextRenderer.DrawText(g, skill.Remaining.ToString(), numberFont,
-                new Point(inset, compact ? 30 : 44), imminent ? accent : Theme.Text, TextFormatFlags.NoPadding);
-            TextRenderer.DrawText(g, skill.Status, Font, new Point(inset, height - 26),
-                imminent ? accent : Theme.Muted, TextFormatFlags.NoPadding);
-            var track = new Rectangle(inset, height - 8, width - 2 * inset, 4);
+            string remaining = skill.Remaining.ToString();
+            var numberFont = numberFonts.FirstOrDefault(font =>
+            {
+                var size = TextRenderer.MeasureText(g, remaining, font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+                return size.Width <= layout.Number.Width && size.Height <= layout.Number.Height;
+            }) ?? numberFonts[numberFonts.Length - 1];
+            TextRenderer.DrawText(g, remaining, numberFont, layout.Number, imminent ? accent : Theme.Text, CardText);
+            TextRenderer.DrawText(g, skill.Status, Font, layout.Status,
+                imminent ? accent : Theme.Muted, CardText | TextFormatFlags.Right);
+            var track = layout.Track;
             using (var path = Theme.Rounded(track, 2))
             using (var brush = new SolidBrush(Color.FromArgb(73, 56, 75)))
                 g.FillPath(brush, path);
@@ -195,8 +201,78 @@ namespace Artale.Desktop
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { titleFont.Dispose(); numberFont.Dispose(); }
+            if (disposing)
+            {
+                titleFont.Dispose();
+                foreach (var font in numberFonts) font.Dispose();
+            }
             base.Dispose(disposing);
+        }
+    }
+
+    internal sealed class CaptionButton : Button
+    {
+        private readonly bool close;
+        private bool hovered;
+
+        public CaptionButton(bool close, Action click)
+        {
+            this.close = close;
+            AccessibleName = close ? "關閉視窗" : "最小化";
+            Size = new Size(36, 32);
+            Margin = new Padding(2, 0, 2, 0);
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            Click += (sender, args) => click();
+        }
+
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e);
+            hovered = true;
+            Invalidate();
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            hovered = false;
+            Invalidate();
+        }
+
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(Theme.Panel);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            if (hovered || Focused)
+            {
+                using (var shape = Theme.Rounded(new Rectangle(1, 1, Width - 2, Height - 2), 7))
+                using (var fill = new SolidBrush(close && hovered ? Color.FromArgb(134, 47, 59) : Color.FromArgb(72, 52, 69)))
+                    g.FillPath(fill, shape);
+            }
+            float x = Width / 2f;
+            float y = Height / 2f;
+            float arm = LogicalToDeviceUnits(5);
+            using (var pen = new Pen(Theme.Text, LogicalToDeviceUnits(2))
+            {
+                StartCap = LineCap.Round,
+                EndCap = LineCap.Round
+            })
+            {
+                if (close)
+                {
+                    g.DrawLine(pen, x - arm, y - arm, x + arm, y + arm);
+                    g.DrawLine(pen, x + arm, y - arm, x - arm, y + arm);
+                }
+                else
+                {
+                    g.DrawLine(pen, x - arm, y + 3, x + arm, y + 3);
+                }
+            }
         }
     }
 
@@ -213,6 +289,9 @@ namespace Artale.Desktop
 
         [DllImport("user32.dll")]
         private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr action, IntPtr parameter);
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
 
         protected TimerWindow(TimerState state, MainWindow main, bool compact)
         {
@@ -257,20 +336,51 @@ namespace Artale.Desktop
 
             var controls = new FlowLayoutPanel
             {
-                Dock = DockStyle.Right, Width = canMinimize ? 91 : 45, FlowDirection = FlowDirection.RightToLeft,
-                WrapContents = false, Padding = new Padding(0, 4, 2, 0)
+                Dock = DockStyle.Right, Width = canMinimize ? 86 : 46, FlowDirection = FlowDirection.RightToLeft,
+                BackColor = Theme.Panel, WrapContents = false, Padding = new Padding(0, 4, 3, 0)
             };
-            var close = Theme.Button("×", Close);
-            close.AccessibleName = "關閉視窗";
-            controls.Controls.Add(close);
+            controls.Controls.Add(new CaptionButton(true, Close));
             if (canMinimize)
-            {
-                var minimize = Theme.Button("−", () => WindowState = FormWindowState.Minimized);
-                minimize.AccessibleName = "最小化";
-                controls.Controls.Add(minimize);
-            }
+                controls.Controls.Add(new CaptionButton(false, () => WindowState = FormWindowState.Minimized));
             bar.Controls.Add(controls);
             return bar;
+        }
+
+        protected void AddResizeGrip()
+        {
+            int size = LogicalToDeviceUnits(18);
+            var grip = new Panel
+            {
+                Bounds = new Rectangle(ClientSize.Width - size - 3, ClientSize.Height - size - 3, size, size),
+                Anchor = AnchorStyles.Right | AnchorStyles.Bottom,
+                Cursor = Cursors.SizeNWSE,
+                BackColor = Theme.Background,
+                AccessibleName = "拖曳調整視窗大小"
+            };
+            grip.Paint += (sender, args) =>
+            {
+                var g = args.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var pen = new Pen(Color.FromArgb(147, 109, 132)))
+                {
+                    for (int step = 5; step <= 11; step += 3)
+                    {
+                        int offset = LogicalToDeviceUnits(step);
+                        int edge = grip.ClientSize.Width - LogicalToDeviceUnits(3);
+                        g.DrawLine(pen, edge - offset, edge, edge, edge - offset);
+                    }
+                }
+            };
+            grip.MouseDown += (sender, args) =>
+            {
+                if (args.Button != MouseButtons.Left) return;
+                ReleaseCapture();
+                Point point = grip.PointToScreen(args.Location);
+                IntPtr coordinates = new IntPtr((point.Y << 16) | (point.X & 0xffff));
+                SendMessage(Handle, 0x00A1, (IntPtr)17, coordinates);
+            };
+            Controls.Add(grip);
+            grip.BringToFront();
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -281,6 +391,17 @@ namespace Artale.Desktop
             using (var path = Theme.Rounded(new Rectangle(2, 2, ClientSize.Width - 4, ClientSize.Height - 4), 16))
             using (var pen = new Pen(Color.FromArgb(99, 63, 82)))
                 e.Graphics.DrawPath(pen, path);
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            const int nonClientRenderingPolicy = 2;
+            const int borderColor = 34;
+            int disabled = 1;
+            int noBorder = unchecked((int)0xFFFFFFFE);
+            DwmSetWindowAttribute(Handle, nonClientRenderingPolicy, ref disabled, sizeof(int));
+            DwmSetWindowAttribute(Handle, borderColor, ref noBorder, sizeof(int));
         }
 
         protected override CreateParams CreateParams
@@ -295,7 +416,7 @@ namespace Artale.Desktop
 
         protected override void WndProc(ref Message message)
         {
-            if (message.Msg == 0x0083)
+            if (message.Msg == 0x0083 || message.Msg == 0x0085)
             {
                 message.Result = IntPtr.Zero;
                 return;
@@ -304,11 +425,8 @@ namespace Artale.Desktop
             if (message.Msg != 0x0084 || (int)message.Result != 1 || WindowState != FormWindowState.Normal) return;
             long packed = message.LParam.ToInt64();
             Point point = PointToClient(new Point((short)(packed & 0xffff), (short)((packed >> 16) & 0xffff)));
-            int horizontal = point.X < Padding.Left ? -1 : point.X >= ClientSize.Width - Padding.Right ? 1 : 0;
-            int vertical = point.Y < Padding.Top ? -1 : point.Y >= ClientSize.Height - Padding.Bottom ? 1 : 0;
-            if (horizontal == 0 && vertical == 0) return;
-            int[,] hit = { { 13, 12, 14 }, { 10, 1, 11 }, { 16, 15, 17 } };
-            message.Result = (IntPtr)hit[vertical + 1, horizontal + 1];
+            message.Result = (IntPtr)ResizeEdges.HitTest(point, ClientSize, Padding.Left,
+                LogicalToDeviceUnits(25));
         }
 
         protected TableLayoutPanel CardGrid(int columns)
@@ -362,7 +480,7 @@ namespace Artale.Desktop
         {
             Text = "阿卡伊農 · 浮動計時器";
             ClientSize = new Size(420, 418);
-            MinimumSize = new Size(405, 405);
+            MinimumSize = new Size(365, 378);
             TopMost = true;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
@@ -386,6 +504,7 @@ namespace Artale.Desktop
             buttons.Controls.Add(Theme.Button("停止", main.Stop));
             layout.Controls.Add(buttons, 0, 3);
             Controls.Add(layout);
+            AddResizeGrip();
             RefreshTimers();
         }
     }
@@ -422,14 +541,15 @@ namespace Artale.Desktop
         {
             Text = "Artale · 阿卡伊農突襲計時器";
             ClientSize = new Size(940, 710);
-            MinimumSize = new Size(755, 685);
+            MinimumSize = new Size(690, 610);
 
             var layout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill, Padding = new Padding(14), ColumnCount = 1, RowCount = 8
             };
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 45));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 207));
+            var heroRow = new RowStyle(SizeType.Absolute, 207);
+            layout.RowStyles.Add(heroRow);
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 27));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -478,11 +598,15 @@ namespace Artale.Desktop
             layout.Controls.Add(hotkeyStatus, 0, 6);
             layout.Controls.Add(notice, 0, 7);
             Controls.Add(layout);
+            AddResizeGrip();
             layout.SizeChanged += (sender, args) =>
             {
                 var textSize = new Size(Math.Max(1, layout.ClientSize.Width - layout.Padding.Horizontal - 20), 0);
                 hotkeyStatus.MaximumSize = textSize;
                 notice.MaximumSize = textSize;
+                float height = Math.Max(LogicalToDeviceUnits(153),
+                    Math.Min(LogicalToDeviceUnits(207), layout.ClientSize.Height - LogicalToDeviceUnits(490)));
+                if (heroRow.Height != height) heroRow.Height = height;
             };
 
             voice.CheckedChanged += (sender, args) => { if (!voice.Checked) synthesizer?.SpeakAsyncCancelAll(); };
@@ -526,6 +650,14 @@ namespace Artale.Desktop
             help.BackColor = Color.Transparent;
             help.Location = new Point(24, 132);
             hero.Controls.AddRange(new Control[] { caption, title, help });
+            hero.Resize += (sender, args) =>
+            {
+                int lift = hero.Height < LogicalToDeviceUnits(176) ? LogicalToDeviceUnits(10) : 0;
+                caption.Top = LogicalToDeviceUnits(27) - lift;
+                title.Top = LogicalToDeviceUnits(51) - lift;
+                help.Top = Math.Max(title.Bottom + LogicalToDeviceUnits(4),
+                    Math.Min(LogicalToDeviceUnits(132), hero.ClientSize.Height - help.Height - LogicalToDeviceUnits(12)));
+            };
             return hero;
         }
 
