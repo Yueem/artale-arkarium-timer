@@ -660,6 +660,10 @@ namespace Artale.Desktop
     {
         private readonly MainWindow main;
         private readonly TableLayoutPanel grid;
+        private readonly FlowLayoutPanel tools = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, Margin = new Padding(4, 3, 20, 0)
+        };
         private readonly Label empty = new Label
         {
             Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.Muted,
@@ -704,7 +708,6 @@ namespace Artale.Desktop
             grid = new TableLayoutPanel { Dock = DockStyle.Fill, Margin = new Padding(0) };
             layout.Controls.Add(grid, 0, 2);
 
-            var tools = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(4, 3, 20, 0) };
             var layoutMenu = CreateMenu();
             Button layoutButton = null;
             layoutButton = Theme.Button(ArrangementNames[(int)arrangement] + " ▾", () =>
@@ -758,6 +761,8 @@ namespace Artale.Desktop
         private void ApplyArrangement(bool initial)
         {
             var mode = arrangement;
+            // Keep both menus together if the opacity slider flows onto the next line.
+            tools.Controls.SetChildIndex(transparency, mode == OverlayArrangement.Vertical ? 2 : 1);
             Rectangle workArea = (initial ? Screen.FromControl(main) : Screen.FromControl(this)).WorkingArea;
             int[] visible = OverlayLayout.VisibleIndices(main.OverlaySkillMask);
             Size preferred = LogicalToDeviceUnits(OverlayLayout.PreferredSize(mode, visible.Length));
