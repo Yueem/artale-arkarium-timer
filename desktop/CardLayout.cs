@@ -20,22 +20,20 @@ namespace Artale.Desktop
             int Scale(int pixels) => Math.Max(1, (pixels * dpi + 48) / 96);
             TextScale = compact ? OverlayTextScale(size, dpi, arrangement) : 1;
             int ScaleText(int pixels) => Math.Max(1, (int)Math.Round(pixels * TextScale * dpi / 96));
-            bool horizontal = compact && arrangement == OverlayArrangement.Horizontal;
-            bool vertical = compact && arrangement == OverlayArrangement.Vertical;
-            Narrow = compact && !vertical && size.Width < Scale(105);
-            Stacked = horizontal || Narrow;
+            Stacked = compact && arrangement == OverlayArrangement.Horizontal;
+            Narrow = Stacked && size.Width < Scale(105);
             if (Stacked)
             {
                 int padding = Scale(5);
                 int gutter = Scale(2);
                 int width = Math.Max(0, size.Width - 2 * padding);
-                int header = Math.Min(ScaleText(horizontal ? 26 : 18), size.Height / 3);
+                int header = Math.Min(ScaleText(26), size.Height / 3);
                 int trackY = Math.Max(header + padding, size.Height - Scale(7));
                 int valueSpace = Math.Max(0, trackY - header - padding);
-                int keyHeight = horizontal ? valueSpace / 4 : Math.Min(Scale(17), valueSpace / 2);
+                int keyHeight = valueSpace / 4;
                 int keyY = trackY - gutter - keyHeight;
                 int numberY = padding + header + gutter;
-                int iconLimit = horizontal ? (Narrow ? 19 : 24) : 15;
+                int iconLimit = Narrow ? 19 : 24;
                 int icon = width >= Scale(49) ? Math.Min(header, ScaleText(iconLimit)) : 0;
                 int titleX = padding + (icon > 0 ? icon + gutter : 0);
                 Symbol = new Rectangle(padding, padding + (header - icon) / 2, icon, icon);
@@ -47,13 +45,13 @@ namespace Artale.Desktop
                 return;
             }
 
-            int inset = Scale(vertical ? 6 : compact ? 7 : 13);
+            int inset = Scale(compact ? 6 : 13);
             int gap = Scale(compact ? 3 : 5);
             int contentWidth = Math.Max(0, size.Width - 2 * inset);
             int titleHeight = Math.Min(ScaleText(compact ? 19 : 29), Math.Max(0, size.Height / 3));
             int trackTop = Math.Max(inset + titleHeight + gap, size.Height - Scale(8));
-            bool sideArtwork = !vertical && size.Height >= Scale(82) && contentWidth >= Scale(compact ? 148 : 172);
-            int iconSize = sideArtwork ? Scale(compact ? 38 : 54) : titleHeight;
+            bool sideArtwork = !compact && size.Height >= Scale(82) && contentWidth >= Scale(172);
+            int iconSize = sideArtwork ? Scale(54) : titleHeight;
             if (contentWidth < iconSize + gap + Scale(compact ? 52 : 65)) iconSize = 0;
             int iconWidth = iconSize == 0 ? 0 : iconSize + gap;
             int artworkTop = sideArtwork ? Math.Max(inset, (inset + trackTop - iconSize) / 2) : inset;
@@ -62,7 +60,7 @@ namespace Artale.Desktop
             Track = new Rectangle(inset, trackTop, contentWidth, Scale(4));
             int valueTop = Title.Bottom + gap;
             int valueHeight = Math.Max(0, trackTop - gap - valueTop);
-            if (vertical)
+            if (compact)
             {
                 int readoutWidth = contentWidth / 2;
                 int divider = inset + contentWidth - readoutWidth;
@@ -78,13 +76,13 @@ namespace Artale.Desktop
 
             int numberLeft = sideArtwork ? Title.Left : inset;
             int valueWidth = inset + contentWidth - numberLeft;
-            int numberWidth = Math.Min(ScaleText(compact ? 58 : 82), valueWidth / 2);
+            int numberWidth = Math.Min(ScaleText(82), valueWidth / 2);
             Number = new Rectangle(numberLeft, valueTop, numberWidth, valueHeight);
 
             int detailLeft = Math.Min(Number.Right + gap, inset + contentWidth);
             int detailWidth = inset + contentWidth - detailLeft;
-            int shortcutHeight = Math.Min(ScaleText(compact ? 22 : 20), compact ? valueHeight : valueHeight / 2);
-            int statusHeight = compact ? 0 : Math.Min(Scale(18), valueHeight - shortcutHeight);
+            int shortcutHeight = Math.Min(ScaleText(20), valueHeight / 2);
+            int statusHeight = Math.Min(Scale(18), valueHeight - shortcutHeight);
             int detailTop = valueTop + (valueHeight - shortcutHeight - statusHeight) / 2;
             Shortcut = new Rectangle(detailLeft, detailTop, detailWidth, shortcutHeight);
             Status = new Rectangle(detailLeft, Shortcut.Bottom, detailWidth, statusHeight);

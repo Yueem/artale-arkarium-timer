@@ -42,6 +42,18 @@ namespace Artale.Desktop
             return availableLength / count + (index < availableLength % count ? 1 : 0);
         }
 
+        public static Rectangle CardBounds(Size area, int count, int columns, int index)
+        {
+            int rows = Rows(columns, count);
+            int row = index / columns;
+            int column = index % columns;
+            int Offset(int length, int parts, int position) => position * (length / parts) + Math.Min(position, length % parts);
+            int width = columns == 2 && column == 0 && index == count - 1
+                ? area.Width : CellLength(area.Width, columns, column);
+            return new Rectangle(Offset(area.Width, columns, column), Offset(area.Height, rows, row), width,
+                CellLength(area.Height, rows, row));
+        }
+
         public static (Rectangle Toolbar, Rectangle Cards) ContentBounds(Rectangle content, OverlayArrangement arrangement,
             int toolbarHeight, int gap)
         {

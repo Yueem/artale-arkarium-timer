@@ -217,7 +217,7 @@ namespace Artale.Desktop
             }
 
             var alignment = layout.Stacked ? TextFormatFlags.HorizontalCenter :
-                compact && Arrangement == OverlayArrangement.Vertical ? TextFormatFlags.Right : TextFormatFlags.Left;
+                compact ? TextFormatFlags.Right : TextFormatFlags.Left;
             var readout = layout.Number;
             Color secondsColor = imminent ? accent : Theme.Text;
             if (inverted && readout.Width > LogicalToDeviceUnits(6) && readout.Height > LogicalToDeviceUnits(6))
@@ -297,7 +297,7 @@ namespace Artale.Desktop
             int keyWidth = Math.Min(layout.Shortcut.Width,
                 TextRenderer.MeasureText(graphics, shortcut, font).Width + LogicalToDeviceUnits(8));
             int left = layout.Stacked ? layout.Shortcut.Left + (layout.Shortcut.Width - keyWidth) / 2 :
-                compact && Arrangement == OverlayArrangement.Vertical ? layout.Shortcut.Left : layout.Shortcut.Right - keyWidth;
+                compact ? layout.Shortcut.Left : layout.Shortcut.Right - keyWidth;
             var bounds = new Rectangle(left, layout.Shortcut.Y, keyWidth, layout.Shortcut.Height);
             using (var path = Theme.Rounded(bounds, 5))
             using (var fill = new SolidBrush(Color.FromArgb(24, 18, 29)))
@@ -333,7 +333,7 @@ namespace Artale.Desktop
             overlayNumberFont?.Dispose();
             titleFont = new Font("Microsoft JhengHei UI", 9.5f * scale, FontStyle.Bold);
             compactDetailFont = new Font("Microsoft JhengHei UI", 8.5f * scale);
-            float numberSize = Arrangement == OverlayArrangement.Vertical ? 38 : Arrangement == OverlayArrangement.Horizontal ? 31 : 27;
+            float numberSize = Arrangement == OverlayArrangement.Horizontal ? 31 : 38;
             overlayNumberFont = new Font("Consolas", numberSize * scale, FontStyle.Bold);
         }
 
@@ -705,7 +705,7 @@ namespace Artale.Desktop
             return grid;
         }
 
-        protected void ArrangeCards(TableLayoutPanel grid, int columns, Control[] tiles, bool spanLastTile = false)
+        protected void ArrangeCards(TableLayoutPanel grid, int columns, Control[] tiles)
         {
             int rows = OverlayLayout.Rows(columns, tiles.Length);
             grid.SuspendLayout();
@@ -718,11 +718,7 @@ namespace Artale.Desktop
                 grid.RowCount = rows;
                 for (int i = 0; i < columns; i++) grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / columns));
                 for (int i = 0; i < rows; i++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / rows));
-                for (int i = 0; i < tiles.Length; i++)
-                {
-                    grid.Controls.Add(tiles[i], i % columns, i / columns);
-                    grid.SetColumnSpan(tiles[i], spanLastTile && i == tiles.Length - 1 ? columns : 1);
-                }
+                for (int i = 0; i < tiles.Length; i++) grid.Controls.Add(tiles[i], i % columns, i / columns);
             }
             finally { grid.ResumeLayout(true); }
         }
@@ -766,7 +762,7 @@ namespace Artale.Desktop
     {
         private readonly MainWindow main;
         private readonly Panel layout;
-        private readonly TableLayoutPanel grid;
+        private readonly Panel grid;
         private readonly Panel toolbar = new Panel();
         private readonly Button layoutButton;
         private readonly Button actions;
@@ -803,7 +799,7 @@ namespace Artale.Desktop
             ApplyOpacity();
 
             layout = new Panel { Dock = DockStyle.Fill };
-            grid = new TableLayoutPanel { Margin = new Padding(0), GrowStyle = TableLayoutPanelGrowStyle.FixedSize };
+            grid = new Panel();
             layout.Controls.Add(grid);
 
             var layoutMenu = CreateMenu();
@@ -889,7 +885,7 @@ namespace Artale.Desktop
             dragHandle.Bounds = tools.Drag;
             closeButton.Bounds = tools.Close;
             grid.Bounds = content.Cards;
-            SizeGridCells();
+            LayoutCards();
         }
 
         private void ApplyArrangement(bool initial)
@@ -899,7 +895,6 @@ namespace Artale.Desktop
             int[] visible = OverlayLayout.VisibleIndices(main.OverlaySkillMask);
             Size preferred = LogicalToDeviceUnits(OverlayLayout.PreferredSize(mode, visible.Length));
             toolbarReference = preferred;
-            int columns = OverlayLayout.Columns(mode, visible.Length);
             Size minimum = LogicalToDeviceUnits(OverlayLayout.MinimumSize(mode, visible.Length));
             MinimumSize = new Size(Math.Min(workArea.Width, minimum.Width), Math.Min(workArea.Height, minimum.Height));
             Size = new Size(Math.Min(workArea.Width, Math.Max(MinimumSize.Width, preferred.Width)),
@@ -912,14 +907,14 @@ namespace Artale.Desktop
             foreach (var card in Cards)
             {
                 card.Arrangement = mode;
-                card.Margin = new Padding(4, mode == OverlayArrangement.Vertical ? 2 : 4, 4,
-                    mode == OverlayArrangement.Vertical ? 2 : 4);
                 card.Invalidate();
             }
             Control[] tiles = visible.Length > 0
                 ? visible.Select(index => (Control)Cards[index]).ToArray()
                 : new Control[] { empty };
-            ArrangeCards(grid, columns, tiles, spanLastTile: columns == 2 && tiles.Length % 2 == 1);
+            grid.Controls.Clear();
+            foreach (var tile in tiles) tile.Dock = DockStyle.None;
+            grid.Controls.AddRange(tiles);
             LayoutOverlay();
         }
 
@@ -936,27 +931,18 @@ namespace Artale.Desktop
             previous?.Dispose();
         }
 
-        private void SizeGridCells()
+        private void LayoutCards()
         {
-            grid.SuspendLayout();
-            try
+            int count = grid.Controls.Count;
+            int columns = OverlayLayout.Columns(arrangement, count);
+            int insetX = LogicalToDeviceUnits(4);
+            int insetY = LogicalToDeviceUnits(arrangement == OverlayArrangement.Vertical ? 2 : 4);
+            for (int i = 0; i < count; i++)
             {
-                int columns = grid.ColumnStyles.Count;
-                for (int i = 0; i < columns; i++)
-                {
-                    var column = grid.ColumnStyles[i];
-                    column.SizeType = SizeType.Absolute;
-                    column.Width = OverlayLayout.CellLength(grid.ClientSize.Width, columns, i);
-                }
-                int rows = grid.RowStyles.Count;
-                for (int i = 0; i < rows; i++)
-                {
-                    var row = grid.RowStyles[i];
-                    row.SizeType = SizeType.Absolute;
-                    row.Height = OverlayLayout.CellLength(grid.ClientSize.Height, rows, i);
-                }
+                var cell = OverlayLayout.CardBounds(grid.ClientSize, count, columns, i);
+                grid.Controls[i].SetBounds(cell.X + insetX, cell.Y + insetY,
+                    Math.Max(0, cell.Width - 2 * insetX), Math.Max(0, cell.Height - 2 * insetY));
             }
-            finally { grid.ResumeLayout(true); }
         }
 
         private void ApplyOpacity() => Opacity = transparency.Value / 100.0;

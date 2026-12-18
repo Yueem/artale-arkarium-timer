@@ -2,7 +2,7 @@
 
 在遊戲中看到阿卡伊農出招，**按一次對應鍵就開始倒數，下次出招再按同一鍵就從完整秒數重新倒數**。Windows 桌面版可在遊戲取得焦點時接收全域快捷鍵，並用置頂浮窗同步顯示倒數。
 
-**[⬇️ 下載 Windows 桌面版 v2.4.8（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.8/downloads/Artale-Arkarium-Desktop-Setup-2.4.8.exe)** · [📋 發行說明](../../releases/tag/v2.4.8)
+**[⬇️ 下載 Windows 桌面版 v2.4.9（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.9/downloads/Artale-Arkarium-Desktop-Setup-2.4.9.exe)** · [📋 發行說明](../../releases/tag/v2.4.9)
 
 ## 🪟 置頂浮窗（Windows 桌面版）
 
@@ -15,11 +15,11 @@
 
 主視窗每張招式卡片右上角的眼睛可切換該招式是否顯示於浮窗。浮窗會重新排列卡片並記住選擇。雙欄最後一列只有一張卡片時，它會填滿該列。隱藏的招式仍會計時、發出提醒，也可照常使用快捷鍵。可在主視窗重新開啟任何招式的眼睛。
 
-浮窗縮到最小仍可顯示所選的計時卡片。八個計時器全開時，橫排最小寬度約 626 px（Windows 顯示縮放 100%）。橫排將大秒數與小快捷鍵上下排列，縮放時也保持比例。窄版的部分招式及狀態使用簡稱。豎排最小寬度約為 210 px。每張卡片左側上排顯示圖示與招式名，下排顯示快捷鍵。倒數秒數放大，占滿卡片右半部。控制列在窄窗中可分成兩行，拖曳把手與關閉按鈕維持在控制列右側。浮窗卡片省略「倒數中」、「待出招」與「待啟動」，保留秒數與快捷鍵。橫排也會量測完整的招式文字並在需要時縮小字級，避免顯示成「魅…」。浮窗以「活屍」顯示招式簡稱。全部重置與停止可在「操作」選單找到。
+浮窗縮到最小仍可顯示所選的計時卡片。八個計時器全開時，橫排最小寬度約 626 px（Windows 顯示縮放 100%）。橫排將大秒數與小快捷鍵上下排列，縮放時也保持比例。窄版的部分招式及狀態使用簡稱。豎排最小寬度約為 210 px。雙欄與豎排的卡片左側上排顯示圖示與招式名，下排顯示快捷鍵。放大的倒數秒數靠右，獨占卡片右半部。控制列在窄窗中可分成兩行，拖曳把手與關閉按鈕維持在控制列右側。浮窗卡片省略「倒數中」、「待出招」與「待啟動」，保留秒數與快捷鍵。橫排也會量測完整的招式文字並在需要時縮小字級，避免顯示成「魅…」。浮窗以「活屍」顯示招式簡稱。全部重置與停止可在「操作」選單找到。
 
 ## 📦 安裝與啟動
 
-1. 下載並執行 `Artale-Arkarium-Desktop-Setup-2.4.8.exe`，依安裝精靈選擇資料夾。
+1. 下載並執行 `Artale-Arkarium-Desktop-Setup-2.4.9.exe`，依安裝精靈選擇資料夾。
 2. 在安裝完成頁保留「建立桌面捷徑」的勾選，即可從桌面開啟 **Artale Arkarium Desktop**。也可從開始功能表啟動。需要 Windows 10／11 與 .NET Framework 4.8 或更新版本。
 3. 確認畫面顯示全域快捷鍵已啟用，再切回遊戲。可以將計時器最小化，或點「浮動視窗」保留置頂的小視窗。主視窗和浮窗都可拖曳邊緣調整大小，也可拖曳右下角把手斜向縮放。縮放時兩個視窗都會重繪圓角外框。
 
@@ -109,9 +109,9 @@ private void ApplyOpacity() => Opacity = transparency.Value / 100.0;
 
 ```powershell
 dotnet build desktop/Artale.Desktop.csproj -c Release
-makensis -WX -DVERSION=2.4.8 installer/desktop.nsi
+makensis -WX -DVERSION=2.4.9 installer/desktop.nsi
 ```
 
-安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.8.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
+安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.9.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
 
 <sub>玩家製作的非官方工具。角色圖示由提供的阿卡伊農圖片改製。F5 與 F7 使用提供的原始圖示，外框外的灰底已清理為透明。</sub>
