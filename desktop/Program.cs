@@ -163,6 +163,8 @@ namespace Artale.Desktop
             }
 
             var layout = new CardLayout(ClientSize, DeviceDpi, compact);
+            var title = layout.Title;
+            if (!compact) title.Width = Math.Max(0, title.Width - LogicalToDeviceUnits(30));
             if (layout.Symbol.Width > 0)
             {
                 using (var path = Theme.Rounded(layout.Symbol, 7))
@@ -194,7 +196,7 @@ namespace Artale.Desktop
             }
             else
             {
-                TextRenderer.DrawText(g, compact ? skill.CompactName : skill.Name, titleFont, layout.Title, Theme.Text, CardText);
+                TextRenderer.DrawText(g, compact ? skill.CompactName : skill.Name, titleFont, title, Theme.Text, CardText);
             }
 
             if (layout.Shortcut.Width > 0 && layout.Shortcut.Height > 0)
@@ -318,11 +320,66 @@ namespace Artale.Desktop
         }
     }
 
+    internal sealed class EyeButton : Button
+    {
+        private readonly string skillName;
+        private bool shown = true;
+        private bool hovered;
+
+        public EyeButton(string skillName, Action toggle)
+        {
+            this.skillName = skillName;
+            Size = new Size(30, 25);
+            Cursor = Cursors.Hand;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            SetShown(true);
+            Click += (sender, args) => toggle();
+            Resize += (sender, args) => Theme.ClipCorners(this, LogicalToDeviceUnits(6));
+            Theme.ClipCorners(this, 6);
+        }
+
+        public void SetShown(bool value)
+        {
+            if (shown == value && AccessibleName != null) return;
+            shown = value;
+            AccessibleName = $"在浮窗{(shown ? "隱藏" : "顯示")}{skillName}";
+            Invalidate();
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hovered = true; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hovered = false; Invalidate(); }
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(hovered || Focused ? Color.FromArgb(83, 58, 75) : Theme.Panel);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            float x = Width / 2f, y = Height / 2f;
+            float w = LogicalToDeviceUnits(9), h = LogicalToDeviceUnits(6);
+            using (var outline = new GraphicsPath())
+            using (var pen = new Pen(shown ? Theme.Accent : Theme.Muted, LogicalToDeviceUnits(1)))
+            {
+                outline.AddBezier(x-w, y, x-w/2, y-h, x+w/2, y-h, x+w, y);
+                outline.AddBezier(x+w, y, x+w/2, y+h, x-w/2, y+h, x-w, y);
+                outline.CloseFigure();
+                g.DrawPath(pen, outline);
+                float pupil = LogicalToDeviceUnits(2);
+                g.DrawEllipse(pen, x-pupil, y-pupil, pupil*2, pupil*2);
+                if (!shown) g.DrawLine(pen, x-w, y+h, x+w, y-h);
+            }
+        }
+    }
+
     internal class TimerWindow : Form
     {
         protected readonly TimerState State;
         private readonly MainWindow main;
         protected readonly SkillCard[] Cards;
+        private readonly Control[] cardTiles;
+        private readonly EyeButton[] overlayEyes;
         protected readonly Label Phase = Theme.Label("", Theme.Accent);
         protected readonly Label RunningSummary = Theme.Label("", Theme.Muted);
         private readonly Icon windowIcon = Theme.LoadIcon();
@@ -351,6 +408,24 @@ namespace Artale.Desktop
             StartPosition = FormStartPosition.CenterScreen;
             Cards = state.Skills.Select((skill, i) => new SkillCard(skill, i, compact,
                 () => Controller.StartSkill(i))).ToArray();
+            cardTiles = Cards;
+            if (!compact)
+            {
+                overlayEyes = new EyeButton[Cards.Length];
+                cardTiles = Cards.Select((card, i) =>
+                {
+                    var tile = new Panel { Dock = DockStyle.Fill, Margin = card.Margin };
+                    var eye = new EyeButton(state.Skills[i].Name, () => Controller.ToggleOverlaySkill(i));
+                    overlayEyes[i] = eye;
+                    card.Margin = new Padding(0);
+                    tile.Controls.Add(card);
+                    tile.Controls.Add(eye);
+                    tile.Resize += (sender, args) => eye.Location = new Point(
+                        tile.ClientSize.Width - eye.Width - LogicalToDeviceUnits(9), LogicalToDeviceUnits(7));
+                    eye.BringToFront();
+                    return (Control)tile;
+                }).ToArray();
+            }
         }
 
         private MainWindow Controller => main ?? (MainWindow)this;
@@ -477,13 +552,13 @@ namespace Artale.Desktop
         protected TableLayoutPanel CardGrid(int columns)
         {
             var grid = new TableLayoutPanel { Dock = DockStyle.Fill, Margin = new Padding(0) };
-            ArrangeCards(grid, columns);
+            ArrangeCards(grid, columns, cardTiles);
             return grid;
         }
 
-        protected void ArrangeCards(TableLayoutPanel grid, int columns)
+        protected void ArrangeCards(TableLayoutPanel grid, int columns, Control[] tiles)
         {
-            int rows = Cards.Length / columns;
+            int rows = OverlayLayout.Rows(columns, tiles.Length);
             grid.SuspendLayout();
             try
             {
@@ -494,7 +569,7 @@ namespace Artale.Desktop
                 grid.RowCount = rows;
                 for (int i = 0; i < columns; i++) grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / columns));
                 for (int i = 0; i < rows; i++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / rows));
-                for (int i = 0; i < Cards.Length; i++) grid.Controls.Add(Cards[i], i % columns, i / columns);
+                for (int i = 0; i < tiles.Length; i++) grid.Controls.Add(tiles[i], i % columns, i / columns);
             }
             finally { grid.ResumeLayout(true); }
         }
@@ -523,7 +598,11 @@ namespace Artale.Desktop
             if (Phase.Text != State.Phase) Phase.Text = State.Phase;
             string summary = $"{State.RunningCount}/{Cards.Length} 倒數中";
             if (RunningSummary.Text != summary) RunningSummary.Text = summary;
-            for (int i = 0; i < Cards.Length; i++) Cards[i].RefreshState(Controller.ShortcutLabel(i));
+            for (int i = 0; i < Cards.Length; i++)
+            {
+                Cards[i].RefreshState(Controller.ShortcutLabel(i));
+                overlayEyes?[i].SetShown(Controller.IsSkillShownInOverlay(i));
+            }
         }
 
         protected override void Dispose(bool disposing)
@@ -537,6 +616,11 @@ namespace Artale.Desktop
     {
         private readonly MainWindow main;
         private readonly TableLayoutPanel grid;
+        private readonly Label empty = new Label
+        {
+            Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.Muted,
+            Text = "請在主視窗用眼睛按鈕選擇浮窗招式。"
+        };
         private readonly ComboBox arrangement = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 78 };
         private readonly TrackBar transparency = new TrackBar
         {
@@ -574,7 +658,7 @@ namespace Artale.Desktop
             overview.Controls.Add(RunningSummary);
             layout.Controls.Add(overview, 0, 1);
 
-            grid = CardGrid(Columns);
+            grid = new TableLayoutPanel { Dock = DockStyle.Fill, Margin = new Padding(0) };
             layout.Controls.Add(grid, 0, 2);
 
             var tools = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(4, 3, 20, 0) };
@@ -608,15 +692,16 @@ namespace Artale.Desktop
             RefreshTimers();
         }
 
-        private int Columns => OverlayLayout.Columns((OverlayArrangement)arrangement.SelectedIndex);
+        public void RefreshVisibleSkills() => ApplyArrangement(initial: false);
 
         private void ApplyArrangement(bool initial)
         {
             var mode = (OverlayArrangement)arrangement.SelectedIndex;
             Rectangle workArea = (initial ? Screen.FromControl(main) : Screen.FromControl(this)).WorkingArea;
-            Size preferred = LogicalToDeviceUnits(OverlayLayout.PreferredSize(mode));
-            int columns = OverlayLayout.Columns(mode);
-            Size minimum = LogicalToDeviceUnits(OverlayLayout.MinimumSize(mode));
+            int[] visible = OverlayLayout.VisibleIndices(main.OverlaySkillMask);
+            Size preferred = LogicalToDeviceUnits(OverlayLayout.PreferredSize(mode, visible.Length));
+            int columns = OverlayLayout.Columns(mode, visible.Length);
+            Size minimum = LogicalToDeviceUnits(OverlayLayout.MinimumSize(mode, visible.Length));
             MinimumSize = new Size(Math.Min(workArea.Width, minimum.Width), Math.Min(workArea.Height, minimum.Height));
             Size = new Size(Math.Min(workArea.Width, Math.Max(MinimumSize.Width, preferred.Width)),
                 Math.Min(workArea.Height, Math.Max(MinimumSize.Height, preferred.Height)));
@@ -625,7 +710,10 @@ namespace Artale.Desktop
             Location = new Point(Math.Max(workArea.Left, Math.Min(left, workArea.Right - Width)),
                 Math.Max(workArea.Top, Math.Min(top, workArea.Bottom - Height)));
 
-            if (grid.ColumnCount != columns) ArrangeCards(grid, columns);
+            Control[] tiles = visible.Length > 0
+                ? visible.Select(index => (Control)Cards[index]).ToArray()
+                : new Control[] { empty };
+            ArrangeCards(grid, columns, tiles);
         }
 
         private void ApplyOpacity()
@@ -640,6 +728,18 @@ namespace Artale.Desktop
             main.SaveSetting("OverlayOpacity", transparency.Value);
             base.OnFormClosed(e);
         }
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                // Filtering detaches hidden cards. The form only disposes controls still in its tree.
+                foreach (var card in Cards)
+                    if (card.Parent == null) card.Dispose();
+                if (empty.Parent == null) empty.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+
     }
 
     internal sealed class MainWindow : TimerWindow
@@ -664,6 +764,8 @@ namespace Artale.Desktop
         private readonly CheckBox voice = new CheckBox { Text = "語音提醒", Checked = true, AutoSize = true, Margin = new Padding(0, 6, 14, 4) };
         private readonly bool[] registered = new bool[6];
         private Keys[] bindings = ReadBindings();
+        public int OverlaySkillMask { get; private set; } = ReadIntSetting("OverlaySkillMask",
+            OverlayLayout.AllSkillsMask, 0, OverlayLayout.AllSkillsMask);
         private int activeMode;
         private string[] shortcutLabels;
         private OverlayWindow overlay;
@@ -866,6 +968,16 @@ namespace Artale.Desktop
         {
             RefreshTimers();
             overlay?.RefreshTimers();
+        }
+
+        public bool IsSkillShownInOverlay(int index) => OverlayLayout.IsVisible(OverlaySkillMask, index);
+
+        public void ToggleOverlaySkill(int index)
+        {
+            OverlaySkillMask ^= 1 << index;
+            SaveSetting("OverlaySkillMask", OverlaySkillMask);
+            overlay?.RefreshVisibleSkills();
+            RefreshBoth();
         }
 
         private void ShowOverlay()

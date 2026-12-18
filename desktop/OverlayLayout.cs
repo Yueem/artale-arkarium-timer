@@ -1,4 +1,6 @@
+using System;
 using System.Drawing;
+using System.Linq;
 
 namespace Artale.Desktop
 {
@@ -11,30 +13,39 @@ namespace Artale.Desktop
 
     internal static class OverlayLayout
     {
-        public static int Columns(OverlayArrangement arrangement)
+        public const int AllSkillsMask = (1 << 6) - 1;
+
+        public static bool IsVisible(int mask, int index) => (mask & (1 << index)) != 0;
+
+        public static int[] VisibleIndices(int mask) =>
+            Enumerable.Range(0, 6).Where(index => IsVisible(mask, index)).ToArray();
+
+        public static int Columns(OverlayArrangement arrangement, int count)
         {
             switch (arrangement)
             {
-                case OverlayArrangement.Horizontal: return 6;
+                case OverlayArrangement.Horizontal: return Math.Max(1, count);
                 case OverlayArrangement.Vertical: return 1;
-                default: return 2;
+                default: return Math.Max(1, Math.Min(2, count));
             }
         }
 
-        public static Size PreferredSize(OverlayArrangement arrangement)
+        public static int Rows(int columns, int count) => Math.Max(1, (count + columns - 1) / columns);
+
+        public static Size PreferredSize(OverlayArrangement arrangement, int count)
         {
-            switch (arrangement)
-            {
-                case OverlayArrangement.Horizontal: return new Size(980, 184);
-                case OverlayArrangement.Vertical: return new Size(310, 568);
-                default: return new Size(400, 350);
-            }
+            int columns = Columns(arrangement, count);
+            int rows = Rows(columns, count);
+            int width = arrangement == OverlayArrangement.Horizontal ? Math.Max(310, columns * 160 + 20) : columns == 1 ? 310 : 400;
+            int height = 107 + rows * 77;
+            return new Size(width, height);
         }
 
-        public static Size MinimumSize(OverlayArrangement arrangement)
+        public static Size MinimumSize(OverlayArrangement arrangement, int count)
         {
-            int columns = Columns(arrangement);
-            return new Size(System.Math.Max(310, columns * 154 + 26), 6 / columns * 74 + 106);
+            int columns = Columns(arrangement, count);
+            int rows = Rows(columns, count);
+            return new Size(Math.Max(310, columns * 154 + 26), rows * 74 + 106);
         }
     }
 }
