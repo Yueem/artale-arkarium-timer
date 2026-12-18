@@ -98,7 +98,8 @@ namespace Artale.Desktop
     {
         public const int BossSkillCount = 6;
         public const int PotLidSkillCount = BossSkillCount + 1;
-        public const int SkillCount = PotLidSkillCount + 1;
+        public const int SmokeBombIndex = PotLidSkillCount;
+        public const int SkillCount = SmokeBombIndex + 1;
 
         public readonly Skill[] Skills =
         {

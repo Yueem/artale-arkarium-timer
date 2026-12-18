@@ -176,15 +176,29 @@ namespace Artale.Desktop
             if (!compact) title.Width = Math.Max(0, title.Width - LogicalToDeviceUnits(30));
             if (layout.Symbol.Width > 0)
             {
-                using (var path = Theme.Rounded(layout.Symbol, 7))
+                var symbol = layout.Symbol;
+                bool isSmokeBomb = index == TimerState.SmokeBombIndex;
+                int radius = isSmokeBomb ? Math.Max(1, Math.Min(symbol.Width, symbol.Height) / 5) : 7;
+                using (var path = Theme.Rounded(symbol, radius))
                 using (var brush = new SolidBrush(Color.FromArgb(37, tone)))
                 using (var stroke = new Pen(Color.FromArgb(95, tone)))
                 {
                     g.FillPath(brush, path);
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    if (isSmokeBomb)
+                    {
+                        // Round the supplied sprite at its displayed size without altering the original pixels.
+                        using (var art = new TextureBrush(skillIcon, WrapMode.Clamp))
+                        using (var scale = new Matrix(symbol.Width / (float)skillIcon.Width, 0, 0,
+                            symbol.Height / (float)skillIcon.Height, symbol.Left, symbol.Top))
+                        {
+                            art.Transform = scale;
+                            g.FillPath(art, path);
+                        }
+                    }
                     g.DrawPath(stroke, path);
                 }
-                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                g.DrawImage(skillIcon, layout.Symbol);
+                if (!isSmokeBomb) g.DrawImage(skillIcon, symbol);
             }
             Font detailFont = compactDetailFont ?? Font;
             Color statusColor = skill.Running || due ? accent : Theme.Muted;

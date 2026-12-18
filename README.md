@@ -2,7 +2,7 @@
 
 在遊戲中看到阿卡伊農出招，**按一次對應鍵就開始倒數，下次出招再按同一鍵就從完整秒數重新倒數**。Windows 桌面版可在遊戲取得焦點時接收全域快捷鍵，並用置頂浮窗同步顯示倒數。
 
-**[⬇️ 下載 Windows 桌面版 v2.4.6（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.6/downloads/Artale-Arkarium-Desktop-Setup-2.4.6.exe)** · [📋 發行說明](../../releases/tag/v2.4.6)
+**[⬇️ 下載 Windows 桌面版 v2.4.7（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.7/downloads/Artale-Arkarium-Desktop-Setup-2.4.7.exe)** · [📋 發行說明](../../releases/tag/v2.4.7)
 
 ## 🪟 置頂浮窗（Windows 桌面版）
 
@@ -19,7 +19,7 @@
 
 ## 📦 安裝與啟動
 
-1. 下載並執行 `Artale-Arkarium-Desktop-Setup-2.4.6.exe`，依安裝精靈選擇資料夾。
+1. 下載並執行 `Artale-Arkarium-Desktop-Setup-2.4.7.exe`，依安裝精靈選擇資料夾。
 2. 在安裝完成頁保留「建立桌面捷徑」的勾選，即可從桌面開啟 **Artale Arkarium Desktop**。也可從開始功能表啟動。需要 Windows 10／11 與 .NET Framework 4.8 或更新版本。
 3. 確認畫面顯示全域快捷鍵已啟用，再切回遊戲。可以將計時器最小化，或點「浮動視窗」保留置頂的小視窗。主視窗和浮窗都可拖曳邊緣調整大小，也可拖曳右下角把手斜向縮放。
 
@@ -56,7 +56,7 @@
 - **手動校準**　倒數歸零後顯示「等待實際出招」。等 Boss 放招後再按同一鍵，開始下一輪。
 - **重置與停止**　計時器取得焦點時，按 `F12` 重置全部招式，按 `Pause` 停止倒數。
 - **主教 Buff**　看到鍋蓋施放時按 `F7` 開始 60 秒倒數，再按一次就重啟。倒數歸零才會播報一次「翔哥鍋蓋」。
-- **煙霧彈**　施放時按 `F8` 或點卡片開始 60 秒倒數，再按一次可重啟。剩 10 秒播報「煙霧十秒」，剩 2 秒播報「煙霧消失」，秒數會在最後 5 秒閃爍。
+- **煙霧彈**　施放時按 `F8` 或點卡片開始 60 秒倒數，再按一次可重啟。剩 10 秒播報「煙霧十秒」，剩 2 秒播報「煙霧消失」，秒數會在最後 5 秒閃爍。主視窗與浮窗使用原圖標，並將外框修成圓角。
 
 ## 🧭 使用方式與常見問題
 
@@ -109,9 +109,9 @@ private void ApplyOpacity() => Opacity = transparency.Value / 100.0;
 
 ```powershell
 dotnet build desktop/Artale.Desktop.csproj -c Release
-makensis -WX -DVERSION=2.4.6 installer/desktop.nsi
+makensis -WX -DVERSION=2.4.7 installer/desktop.nsi
 ```
 
-安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.6.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
+安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.7.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
 
 <sub>玩家製作的非官方工具。角色圖示由提供的阿卡伊農圖片改製。F5 與 F7 使用提供的原始圖示，外框外的灰底已清理為透明。</sub>
