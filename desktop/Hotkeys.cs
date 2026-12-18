@@ -97,8 +97,9 @@ namespace Artale.Desktop
             var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(17), ColumnCount = 2, RowCount = skills.Length + 3 };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-            var intro = Theme.Label("全域快捷鍵可與遊戲共用，可搭配 Ctrl、Alt、Shift。\n支援英數字、F 鍵、數字鍵盤、Ins、Del、Home、End、方向鍵及翻頁鍵。", Theme.Muted);
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            var intro = Theme.Label("全域快捷鍵可與遊戲共用，可搭配 Ctrl、Alt、Shift。\n支援英數字、F 鍵、數字鍵盤、Ins、Del、Home、End。\n也支援方向鍵及 Page Up、Page Down。", Theme.Muted);
+            intro.Margin = new Padding(0, 4, 0, 10);
             layout.Controls.Add(intro, 0, 0);
             layout.SetColumnSpan(intro, 2);
             buttons = skills.Select((skill, index) =>

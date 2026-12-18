@@ -37,13 +37,47 @@ namespace Artale.Desktop
 
         public static int Rows(int columns, int count) => Math.Max(1, (count + columns - 1) / columns);
 
-        public static int ColumnWidth(int availableWidth, int columns, int index)
+        public static int CellLength(int availableLength, int count, int index)
         {
-            int width = Math.Max(0, availableWidth);
-            return width / columns + (index < width % columns ? 1 : 0);
+            return availableLength / count + (index < availableLength % count ? 1 : 0);
         }
 
-        public static int ToolbarRow(OverlayArrangement arrangement) => arrangement == OverlayArrangement.Vertical ? 1 : 0;
+        public static (Rectangle Toolbar, Rectangle Cards) ContentBounds(Rectangle content, OverlayArrangement arrangement,
+            int toolbarHeight, int gap)
+        {
+            bool toolbarOnTop = arrangement != OverlayArrangement.Vertical;
+            int cardsHeight = Math.Max(0, content.Height - toolbarHeight - gap);
+            int toolbarTop = toolbarOnTop ? content.Top : content.Top + cardsHeight + gap;
+            int cardsTop = toolbarOnTop ? content.Top + toolbarHeight + gap : content.Top;
+            return (new Rectangle(content.Left, toolbarTop, content.Width, toolbarHeight),
+                new Rectangle(content.Left, cardsTop, content.Width, cardsHeight));
+        }
+
+        public static (Rectangle Mode, Rectangle Opacity, Rectangle Actions, Rectangle Drag, Rectangle Close, int Height)
+            ToolbarBounds(int width, Size mode, Size opacity, Size actions, Size drag, Size close, int gap, int minSliderWidth)
+        {
+            int actionsRight = Math.Max(0, width - close.Width - drag.Width - 2 * gap);
+            int sliderSpace = actionsRight - mode.Width - actions.Width - 2 * gap;
+            bool wrapActions = mode.Width + actions.Width + gap > actionsRight;
+            bool wrapSlider = wrapActions || sliderSpace < minSliderWidth;
+            int firstHeight = Math.Max(mode.Height, Math.Max(drag.Height, close.Height));
+            if (!wrapActions) firstHeight = Math.Max(firstHeight, actions.Height);
+            if (!wrapSlider) firstHeight = Math.Max(firstHeight, opacity.Height);
+
+            Rectangle FirstRow(int x, Size size) => new Rectangle(x, (firstHeight - size.Height) / 2, size.Width, size.Height);
+            int secondRowX = wrapActions ? actions.Width + gap : 0;
+            int secondHeight = Math.Max(opacity.Height, wrapActions ? actions.Height : 0);
+            int secondTop = firstHeight + gap;
+            int opacityWidth = Math.Min(opacity.Width, Math.Max(0, wrapSlider ? width - secondRowX : sliderSpace));
+            int actionsX = mode.Width + gap + (wrapSlider ? 0 : opacityWidth + gap);
+            var slider = wrapSlider ? new Rectangle(secondRowX, secondTop + (secondHeight - opacity.Height) / 2, opacityWidth, opacity.Height)
+                : FirstRow(mode.Width + gap, new Size(opacityWidth, opacity.Height));
+            var actionsBounds = wrapActions ? new Rectangle(0, secondTop + (secondHeight - actions.Height) / 2, actions.Width, actions.Height)
+                : FirstRow(actionsX, actions);
+            return (FirstRow(0, mode), slider, actionsBounds,
+                FirstRow(width - close.Width - gap - drag.Width, drag), FirstRow(width - close.Width, close),
+                wrapSlider ? secondTop + secondHeight : firstHeight);
+        }
 
         public static float ToolbarTextScale(Size size, Size preferred)
         {
