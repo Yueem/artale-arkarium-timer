@@ -102,6 +102,7 @@ namespace Artale.Desktop
         private readonly bool compact;
         private readonly int index;
         private readonly Font titleFont;
+        private readonly Font compactDetailFont;
         private readonly Bitmap skillIcon;
         private readonly Font[] numberFonts;
         private const TextFormatFlags CardText = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine |
@@ -116,7 +117,8 @@ namespace Artale.Desktop
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream($"SkillIcon.f{index + 1}.png"))
             using (var bitmap = new Bitmap(stream))
                 skillIcon = new Bitmap(bitmap);
-            titleFont = new Font("Microsoft JhengHei UI", compact ? 10 : 12, FontStyle.Bold);
+            titleFont = new Font("Microsoft JhengHei UI", compact ? 9.5f : 12, FontStyle.Bold);
+            if (compact) compactDetailFont = new Font("Microsoft JhengHei UI", 8.5f);
             numberFonts = (compact ? new[] { 23, 19, 15, 12 } : new[] { 32, 25, 20, 15, 12 })
                 .Select(size => new Font("Consolas", size, FontStyle.Bold)).ToArray();
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
@@ -131,7 +133,9 @@ namespace Artale.Desktop
         public void RefreshState(string key = null)
         {
             if (key != null) shortcut = key;
-            string label = $"{skill.Name}，{skill.Remaining} 秒，{skill.Status}，{shortcut}";
+            string name = compact ? skill.CompactName : skill.Name;
+            string status = compact && skill.IsIdle ? "" : $"，{skill.Status}";
+            string label = $"{name}，{skill.Remaining} 秒{status}，{shortcut}";
             if (previousLabel == label) return;
             AccessibleName = previousLabel = label;
             Invalidate();
@@ -171,17 +175,18 @@ namespace Artale.Desktop
                 g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                 g.DrawImage(skillIcon, layout.Symbol);
             }
-            TextRenderer.DrawText(g, skill.Name, titleFont, layout.Title, Theme.Text, CardText);
+            TextRenderer.DrawText(g, compact ? skill.CompactName : skill.Name, titleFont, layout.Title, Theme.Text, CardText);
 
+            Font detailFont = compactDetailFont ?? Font;
             if (layout.Shortcut.Width > 0 && layout.Shortcut.Height > 0)
             {
                 int keyWidth = Math.Min(layout.Shortcut.Width,
-                    TextRenderer.MeasureText(g, shortcut, Font).Width + LogicalToDeviceUnits(10));
+                    TextRenderer.MeasureText(g, shortcut, detailFont).Width + LogicalToDeviceUnits(10));
                 var keyBounds = new Rectangle(layout.Shortcut.Right - keyWidth, layout.Shortcut.Y, keyWidth, layout.Shortcut.Height);
                 using (var path = Theme.Rounded(keyBounds, 5))
                 using (var brush = new SolidBrush(Color.FromArgb(24, 18, 29)))
                     g.FillPath(brush, path);
-                TextRenderer.DrawText(g, shortcut, Font, keyBounds, accent, CardText | TextFormatFlags.HorizontalCenter);
+                TextRenderer.DrawText(g, shortcut, detailFont, keyBounds, accent, CardText | TextFormatFlags.HorizontalCenter);
             }
 
             string remaining = skill.Remaining.ToString();
@@ -192,11 +197,14 @@ namespace Artale.Desktop
             }) ?? numberFonts[numberFonts.Length - 1];
             TextRenderer.DrawText(g, remaining, numberFont, layout.Number, imminent ? accent : Theme.Text, CardText);
             Color statusColor = skill.Running || due ? accent : Theme.Muted;
-            string status = skill.Status;
-            if (due && TextRenderer.MeasureText(g, status, Font, Size.Empty, TextFormatFlags.NoPadding).Width > layout.Status.Width)
-                status = "等待出招";
-            TextRenderer.DrawText(g, status, Font, layout.Status,
-                statusColor, CardText | TextFormatFlags.Right);
+            if (layout.Status.Height > 0 && !(compact && skill.IsIdle))
+            {
+                string status = compact && due ? "待出招" : skill.Status;
+                if (!compact && due && TextRenderer.MeasureText(g, status, detailFont, Size.Empty, TextFormatFlags.NoPadding).Width > layout.Status.Width)
+                    status = "等待出招";
+                TextRenderer.DrawText(g, status, detailFont, layout.Status,
+                    statusColor, CardText | TextFormatFlags.Right);
+            }
             var track = layout.Track;
             using (var path = Theme.Rounded(track, 2))
             using (var brush = new SolidBrush(Color.FromArgb(73, 56, 75)))
@@ -218,6 +226,7 @@ namespace Artale.Desktop
             if (disposing)
             {
                 titleFont.Dispose();
+                compactDetailFont?.Dispose();
                 skillIcon.Dispose();
                 foreach (var font in numberFonts) font.Dispose();
             }
@@ -315,7 +324,7 @@ namespace Artale.Desktop
             this.main = main;
             Icon = windowIcon;
             FormBorderStyle = FormBorderStyle.None;
-            Padding = new Padding(5);
+            Padding = new Padding(compact ? 8 : 5);
             Resize += (sender, args) => Theme.ClipCorners(this, LogicalToDeviceUnits(compact ? 16 : 19));
             AutoScaleMode = AutoScaleMode.Dpi;
             BackColor = Theme.Background;
@@ -438,24 +447,38 @@ namespace Artale.Desktop
                 return;
             }
             base.WndProc(ref message);
-            if (message.Msg != 0x0084 || (int)message.Result != 1 || WindowState != FormWindowState.Normal) return;
+            if (message.Msg != 0x0084 || WindowState != FormWindowState.Normal) return;
+            int originalHit = (int)message.Result;
+            if (originalHit != 1 && (originalHit < 10 || originalHit > 17)) return;
             long packed = message.LParam.ToInt64();
             Point point = PointToClient(new Point((short)(packed & 0xffff), (short)((packed >> 16) & 0xffff)));
-            message.Result = (IntPtr)ResizeEdges.HitTest(point, ClientSize, Padding.Left,
-                LogicalToDeviceUnits(25));
+            int hit = ResizeEdges.HitTest(point, ClientSize, Padding.Left, LogicalToDeviceUnits(29));
+            if (hit != 1) message.Result = (IntPtr)hit;
         }
 
         protected TableLayoutPanel CardGrid(int columns)
         {
-            int rows = Cards.Length / columns;
-            var grid = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill, ColumnCount = columns, RowCount = rows, Margin = new Padding(0)
-            };
-            for (int i = 0; i < columns; i++) grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / columns));
-            for (int i = 0; i < rows; i++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / rows));
-            for (int i = 0; i < Cards.Length; i++) grid.Controls.Add(Cards[i], i % columns, i / columns);
+            var grid = new TableLayoutPanel { Dock = DockStyle.Fill, Margin = new Padding(0) };
+            ArrangeCards(grid, columns);
             return grid;
+        }
+
+        protected void ArrangeCards(TableLayoutPanel grid, int columns)
+        {
+            int rows = Cards.Length / columns;
+            grid.SuspendLayout();
+            try
+            {
+                grid.Controls.Clear();
+                grid.ColumnStyles.Clear();
+                grid.RowStyles.Clear();
+                grid.ColumnCount = columns;
+                grid.RowCount = rows;
+                for (int i = 0; i < columns; i++) grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / columns));
+                for (int i = 0; i < rows; i++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / rows));
+                for (int i = 0; i < Cards.Length; i++) grid.Controls.Add(Cards[i], i % columns, i / columns);
+            }
+            finally { grid.ResumeLayout(true); }
         }
 
         protected override bool ProcessCmdKey(ref Message message, Keys key)
@@ -494,38 +517,123 @@ namespace Artale.Desktop
 
     internal sealed class OverlayWindow : TimerWindow
     {
+        private readonly MainWindow main;
+        private readonly Panel viewport = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Margin = new Padding(0) };
+        private readonly TableLayoutPanel grid;
+        private readonly ComboBox arrangement = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 78 };
+        private readonly TrackBar transparency = new TrackBar
+        {
+            AutoSize = false, Height = 23, Width = 67, Minimum = 30, Maximum = 100,
+            SmallChange = 5, LargeChange = 10, TickStyle = TickStyle.None, Margin = new Padding(2, 2, 0, 1)
+        };
+        private readonly Label percent = Theme.Label("", Theme.Text);
+
         public OverlayWindow(TimerState state, MainWindow main) : base(state, main, true)
         {
+            this.main = main;
             Text = "阿卡伊農 · 浮動計時器";
-            ClientSize = new Size(420, 418);
-            MinimumSize = new Size(365, 378);
             TopMost = true;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
-            var workingArea = Screen.FromControl(main).WorkingArea;
-            Location = new Point(workingArea.Right - Width - 20, workingArea.Top + 35);
+
+            arrangement.Items.AddRange(new object[] { "2×3", "橫排", "豎排" });
+            arrangement.AccessibleName = "浮窗排版";
+            arrangement.SelectedIndex = MainWindow.ReadIntSetting("OverlayArrangement", 0, 0, 2);
+            transparency.AccessibleName = "浮窗不透明度";
+            transparency.Value = MainWindow.ReadIntSetting("OverlayOpacity", 100, 30, 100);
+            ApplyOpacity();
+
             var layout = new TableLayoutPanel
             {
-                Dock = DockStyle.Fill, Padding = new Padding(9), ColumnCount = 1, RowCount = 4
+                Dock = DockStyle.Fill, Padding = new Padding(5), ColumnCount = 1, RowCount = 4
             };
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.Controls.Add(TitleBar("阿卡伊農 · 置頂浮窗", false), 0, 0);
+            layout.Controls.Add(TitleBar("阿卡伊農浮窗", false), 0, 0);
             var overview = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(6, 2, 6, 1) };
             overview.Controls.Add(Phase);
             overview.Controls.Add(RunningSummary);
             layout.Controls.Add(overview, 0, 1);
-            layout.Controls.Add(CardGrid(2), 0, 2);
-            var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
-            buttons.Controls.Add(Theme.Button("F7 階段", main.TogglePhase));
-            buttons.Controls.Add(Theme.Button("全部重置", main.Reset));
-            buttons.Controls.Add(Theme.Button("停止", main.Stop));
-            layout.Controls.Add(buttons, 0, 3);
+
+            grid = new TableLayoutPanel { Margin = new Padding(0) };
+            viewport.Controls.Add(grid);
+            viewport.ClientSizeChanged += (sender, args) => FitCards();
+            layout.Controls.Add(viewport, 0, 2);
+
+            var tools = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(4, 3, 20, 0) };
+            tools.Controls.Add(arrangement);
+            tools.Controls.Add(transparency);
+            percent.Margin = new Padding(1, 5, 5, 3);
+            tools.Controls.Add(percent);
+            var hint = new ToolTip();
+            hint.SetToolTip(transparency, "浮窗不透明度（30%–100%）");
+            hint.SetToolTip(arrangement, "切換橫排、豎排或 2×3");
+            tools.Disposed += (sender, args) => hint.Dispose();
+            var menu = new ContextMenuStrip();
+            menu.Items.Add("切換階段（F7）", null, (sender, args) => main.TogglePhase());
+            menu.Items.Add("全部重置（F12）", null, (sender, args) => main.Reset());
+            menu.Items.Add("停止（Pause）", null, (sender, args) => main.Stop());
+            Button actions = null;
+            actions = Theme.Button("操作", () => menu.Show(actions, new Point(0, actions.Height)));
+            actions.Disposed += (sender, args) => menu.Dispose();
+            tools.Controls.Add(actions);
+            layout.Controls.Add(tools, 0, 3);
             Controls.Add(layout);
-            AddResizeGrip();
+            ApplyArrangement(initial: true);
+            Shown += (sender, args) =>
+            {
+                // Reapply pixel bounds after the first per-display DPI layout pass.
+                ApplyArrangement(initial: true);
+                AddResizeGrip();
+            };
+            arrangement.SelectedIndexChanged += (sender, args) => ApplyArrangement(initial: false);
+            transparency.ValueChanged += (sender, args) => ApplyOpacity();
             RefreshTimers();
+        }
+
+        private int Columns => OverlayLayout.Columns((OverlayArrangement)arrangement.SelectedIndex);
+
+        private void FitCards()
+        {
+            Size minimum = LogicalToDeviceUnits(OverlayLayout.MinimumGridSize(Columns));
+            grid.Size = new Size(Math.Max(minimum.Width, viewport.ClientSize.Width),
+                Math.Max(minimum.Height, viewport.ClientSize.Height));
+        }
+
+        private void ApplyArrangement(bool initial)
+        {
+            var mode = (OverlayArrangement)arrangement.SelectedIndex;
+            Rectangle workArea = (initial ? Screen.FromControl(main) : Screen.FromControl(this)).WorkingArea;
+            Size preferred = LogicalToDeviceUnits(OverlayLayout.PreferredSize(mode));
+            int columns = OverlayLayout.Columns(mode);
+            Size gridMinimum = OverlayLayout.MinimumGridSize(columns);
+            Size minimum = LogicalToDeviceUnits(new Size(Math.Max(310, gridMinimum.Width + 26), gridMinimum.Height + 106));
+            MinimumSize = new Size(Math.Min(workArea.Width, minimum.Width), Math.Min(workArea.Height, minimum.Height));
+            Size = new Size(Math.Min(workArea.Width, Math.Max(MinimumSize.Width, preferred.Width)),
+                Math.Min(workArea.Height, Math.Max(MinimumSize.Height, preferred.Height)));
+            int left = initial ? workArea.Right - Width - 20 : Left;
+            int top = initial ? workArea.Top + 35 : Top;
+            Location = new Point(Math.Max(workArea.Left, Math.Min(left, workArea.Right - Width)),
+                Math.Max(workArea.Top, Math.Min(top, workArea.Bottom - Height)));
+
+            ArrangeCards(grid, columns);
+            viewport.AutoScrollPosition = Point.Empty;
+            FitCards();
+        }
+
+        private void ApplyOpacity()
+        {
+            Opacity = transparency.Value / 100.0;
+            percent.Text = $"{transparency.Value}%";
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            main.SaveSetting("OverlayArrangement", arrangement.SelectedIndex);
+            main.SaveSetting("OverlayOpacity", transparency.Value);
+            base.OnFormClosed(e);
         }
     }
 
@@ -763,19 +871,20 @@ namespace Artale.Desktop
             overlay.Show();
         }
 
-        private static int ReadHotkeyMode()
+        private static int ReadHotkeyMode() => ReadIntSetting("HotkeyMode", 0, 0, 2);
+
+        internal static int ReadIntSetting(string name, int fallback, int minimum, int maximum)
         {
             try
             {
                 using (var key = Registry.CurrentUser.OpenSubKey(SettingsPath))
                 {
-                    var mode = key?.GetValue("HotkeyMode");
-                    if (mode is int value && value >= 0 && value <= 2) return value;
+                    if (key?.GetValue(name) is int value && value >= minimum && value <= maximum) return value;
                 }
             }
             catch (UnauthorizedAccessException) {}
             catch (System.Security.SecurityException) {}
-            return 0;
+            return fallback;
         }
 
         private static Keys[] ReadBindings()
@@ -802,7 +911,7 @@ namespace Artale.Desktop
             return Hotkeys.Defaults();
         }
 
-        private bool SaveSetting(string name, object value)
+        internal bool SaveSetting(string name, object value)
         {
             try
             {

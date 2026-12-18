@@ -2,17 +2,18 @@
 
 在遊戲中看到阿卡伊農出招，**按一次對應鍵就開始倒數，下次出招再按同一鍵就從完整秒數重新倒數**。Windows 桌面版可在遊戲取得焦點時接收全域快捷鍵，並用置頂浮窗同步顯示倒數。
 
-**[⬇️ 下載 Windows 桌面版 v2.2.0（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.2.0/downloads/Artale-Arkarium-Desktop-Setup-2.2.0.exe)** · [📋 發行說明](../../releases/tag/v2.2.0) · [🌐 網頁版 HTML](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.2.0/index.html)
+**[⬇️ 下載 Windows 桌面版 v2.3.0（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.3.0/downloads/Artale-Arkarium-Desktop-Setup-2.3.0.exe)** · [📋 發行說明](../../releases/tag/v2.3.0) · [🌐 網頁版 HTML](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.3.0/index.html)
 
-## ✨ v2.2.0 介面更新
+## ✨ v2.3.0 桌面浮窗更新
 
-- 寬視窗採用左側帶框插圖，窄視窗與浮窗會收成精簡版面。
-- 主視窗與浮窗同步顯示目前有幾招在倒數。卡片剩 10 秒時會轉為暖色並顯示「即將來臨」。
-- 六張卡片沿用依遊戲畫面重畫的 Q 版像素圖示，各招式秒數列在下方。
+- 底部選單可切換 **橫排 6×1**（6 欄、1 列）、**豎排 1×6**（1 欄、6 列）與 **2×3**（2 欄、3 列）。
+- 底部滑桿可將浮窗不透明度調到 **30%–100%**，右側會顯示目前百分比。闔上浮窗後會記住版型與透明度。
+- 浮窗可拖曳四邊或四角縮放，右下角也有拖曳把手。「操作」選單保留切換階段、全部重置與停止。
+- 浮窗把「活屍（聖盾釋放）」簡化為「活屍」，並隱藏「待啟動」。快捷鍵有獨立顯示空間。
 
 ## 📦 安裝與啟動
 
-1. 下載並執行 `Artale-Arkarium-Desktop-Setup-2.2.0.exe`，依安裝精靈選擇資料夾。
+1. 下載並執行 `Artale-Arkarium-Desktop-Setup-2.3.0.exe`，依安裝精靈選擇資料夾。
 2. 在安裝完成頁保留「建立桌面捷徑」的勾選，即可從桌面開啟 **Artale Arkarium Desktop**。也可從開始功能表啟動。需要 Windows 10／11 與 .NET Framework 4.8 或更新版本。
 3. 確認畫面顯示全域快捷鍵已啟用，再切回遊戲。可以將計時器最小化，或點「浮動視窗」保留置頂的小視窗。主視窗和浮窗都可拖曳邊緣調整大小，也可拖曳右下角把手斜向縮放。
 
@@ -65,6 +66,7 @@
 | --- | --- |
 | [desktop/Program.cs](desktop/Program.cs) | 主視窗、置頂浮窗、全域按鍵與語音 |
 | [desktop/CardLayout.cs](desktop/CardLayout.cs) | 卡片在不同視窗尺寸與 DPI 下的版面 |
+| [desktop/OverlayLayout.cs](desktop/OverlayLayout.cs) | 浮窗三種版型與縮放尺寸 |
 | [desktop/TimerState.cs](desktop/TimerState.cs) | 招式秒數、剩餘時間與 10 秒提醒判定 |
 | [desktop/Hotkeys.cs](desktop/Hotkeys.cs) | 按鍵設定、組合鍵與重複檢查 |
 | [index.html](index.html) | 可獨立執行的網頁版 |
@@ -85,14 +87,14 @@ public void StartSkill(int index)
 
 ```powershell
 dotnet build desktop/Artale.Desktop.csproj -c Release
-makensis -WX -DVERSION=2.2.0 installer/desktop.nsi
+makensis -WX -DVERSION=2.3.0 installer/desktop.nsi
 ```
 
-安裝檔 `Artale-Arkarium-Desktop-Setup-2.2.0.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
+安裝檔 `Artale-Arkarium-Desktop-Setup-2.3.0.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
 
 ## 🌐 網頁版與畫面參考
 
-新版網頁計時器可將 [單一 HTML 檔](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.2.0/index.html) 另存後離線使用。網頁版快捷鍵需在計時器視窗取得焦點時使用。[網頁版原始碼](index.html)
+新版網頁計時器可將 [單一 HTML 檔](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.3.0/index.html) 另存後離線使用。網頁版快捷鍵需在計時器視窗取得焦點時使用。[網頁版原始碼](index.html)
 
 下方為網頁版實際畫面。主畫面放大呈現圖示，浮窗以同一組招式圖示、按鍵和狀態顯示倒數。
 

@@ -15,14 +15,14 @@ namespace Artale.Desktop
         public CardLayout(Size size, int dpi, bool compact)
         {
             int Scale(int pixels) => Math.Max(1, (pixels * dpi + 48) / 96);
-            int inset = Scale(compact ? 9 : 13);
-            int gap = Scale(5);
+            int inset = Scale(compact ? 7 : 13);
+            int gap = Scale(compact ? 3 : 5);
             int contentWidth = Math.Max(0, size.Width - 2 * inset);
-            int titleHeight = Math.Min(Scale(compact ? 22 : 29), Math.Max(0, size.Height / 3));
+            int titleHeight = Math.Min(Scale(compact ? 19 : 29), Math.Max(0, size.Height / 3));
             int trackTop = Math.Max(inset + titleHeight + gap, size.Height - Scale(8));
             bool sideArtwork = size.Height >= Scale(82) && contentWidth >= Scale(compact ? 148 : 172);
             int iconSize = sideArtwork ? Scale(compact ? 38 : 54) : titleHeight;
-            if (contentWidth < iconSize + gap + Scale(65)) iconSize = 0;
+            if (contentWidth < iconSize + gap + Scale(compact ? 52 : 65)) iconSize = 0;
             int iconWidth = iconSize == 0 ? 0 : iconSize + gap;
             int artworkTop = sideArtwork ? Math.Max(inset, (inset + trackTop - iconSize) / 2) : inset;
             Symbol = new Rectangle(inset, artworkTop, iconSize, iconSize);
@@ -37,8 +37,9 @@ namespace Artale.Desktop
 
             int detailLeft = Math.Min(Number.Right + gap, inset + contentWidth);
             int detailWidth = inset + contentWidth - detailLeft;
-            int shortcutHeight = Math.Min(Scale(20), valueHeight / 2);
+            int shortcutHeight = Math.Min(Scale(compact ? 22 : 20), compact ? valueHeight : valueHeight / 2);
             int statusHeight = Math.Min(Scale(18), valueHeight - shortcutHeight);
+            if (compact && statusHeight < Scale(16)) statusHeight = 0;
             int detailTop = valueTop + (valueHeight - shortcutHeight - statusHeight) / 2;
             Shortcut = new Rectangle(detailLeft, detailTop, detailWidth, shortcutHeight);
             Status = new Rectangle(detailLeft, Shortcut.Bottom, detailWidth, statusHeight);
