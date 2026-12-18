@@ -135,7 +135,8 @@ namespace Artale.Desktop
         {
             if (key != null) shortcut = key;
             string name = compact ? skill.CompactName : skill.Name;
-            string status = compact && skill.IsIdle ? "" : $"，{skill.Status}";
+            string status = compact && (skill.IsIdle || skill.Remaining == 0 || (skill.Running && skill.Remaining > 10))
+                ? "" : $"，{skill.Status}";
             string label = $"{name}，{skill.Remaining} 秒{status}，{shortcut}";
             if (previousLabel == label) return;
             AccessibleName = previousLabel = label;
@@ -182,10 +183,11 @@ namespace Artale.Desktop
             Color statusColor = skill.Running || due ? accent : Theme.Muted;
             string displayedName = layout.Narrow ? skill.NarrowName : compact ? skill.CompactName : skill.Name;
             Font nameFont = layout.Narrow ? detailFont : titleFont;
-            if (compact && !skill.IsIdle)
+            if (compact)
             {
-                string description = imminent ? "快出招" : due ? "待出招" : skill.Running ? "倒數中" : "已停止";
-                if (layout.Narrow) description = imminent ? "近" : due ? "待" : skill.Running ? "計" : "停";
+                bool stopped = !skill.Running && !skill.IsIdle && !due;
+                string description = imminent ? (layout.Narrow ? "近" : "快出招") :
+                    stopped ? (layout.Narrow ? "停" : "已停止") : "";
                 DrawSkillHeading(g, layout.Title, displayedName, nameFont, description, detailFont,
                     statusColor, LogicalToDeviceUnits(layout.Narrow ? 2 : 5));
             }
@@ -230,11 +232,14 @@ namespace Artale.Desktop
         private static void DrawSkillHeading(Graphics graphics, Rectangle bounds, string name, Font nameFont,
             string description, Font descriptionFont, Color statusColor, int gap)
         {
-            if (bounds.Width <= gap || bounds.Height <= 0) return;
+            if (bounds.Width <= 0 || bounds.Height <= 0) return;
+            if (description.Length == 0) gap = 0;
+            if (bounds.Width <= gap) return;
             const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter |
                 TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
             var unlimited = new Size(int.MaxValue, int.MaxValue);
-            int Measure(string text, Font font) => TextRenderer.MeasureText(graphics, text, font, unlimited, flags).Width + 2;
+            int Measure(string text, Font font) => text.Length == 0 ? 0 :
+                TextRenderer.MeasureText(graphics, text, font, unlimited, flags).Width + 2;
 
             int nameWidth = Measure(name, nameFont);
             int descriptionWidth = Measure(description, descriptionFont);
@@ -242,7 +247,8 @@ namespace Artale.Desktop
             {
                 var heading = CardLayout.SplitHeading(bounds, nameWidth, descriptionWidth, gap);
                 TextRenderer.DrawText(graphics, name, nameFont, heading.Name, Theme.Text, flags);
-                TextRenderer.DrawText(graphics, description, descriptionFont, heading.Description, statusColor, flags);
+                if (description.Length > 0)
+                    TextRenderer.DrawText(graphics, description, descriptionFont, heading.Description, statusColor, flags);
                 return;
             }
 
@@ -252,7 +258,8 @@ namespace Artale.Desktop
             {
                 var heading = CardLayout.SplitHeading(bounds, Measure(name, fittedName), Measure(description, fittedStatus), gap);
                 TextRenderer.DrawText(graphics, name, fittedName, heading.Name, Theme.Text, flags);
-                TextRenderer.DrawText(graphics, description, fittedStatus, heading.Description, statusColor, flags);
+                if (description.Length > 0)
+                    TextRenderer.DrawText(graphics, description, fittedStatus, heading.Description, statusColor, flags);
             }
         }
 
