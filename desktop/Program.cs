@@ -42,14 +42,36 @@ namespace Artale.Desktop
             Color.FromArgb(245, 208, 134), Color.FromArgb(255, 163, 139)
         };
 
+        public static GraphicsPath Rounded(Rectangle bounds, int radius)
+        {
+            var path = new GraphicsPath();
+            int diameter = Math.Min(radius * 2, Math.Min(bounds.Width, bounds.Height));
+            if (diameter <= 0) return path;
+            path.AddArc(bounds.Left, bounds.Top, diameter, diameter, 180, 90);
+            path.AddArc(bounds.Right - diameter, bounds.Top, diameter, diameter, 270, 90);
+            path.AddArc(bounds.Right - diameter, bounds.Bottom - diameter, diameter, diameter, 0, 90);
+            path.AddArc(bounds.Left, bounds.Bottom - diameter, diameter, diameter, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+
+        public static void ClipCorners(Control control, int radius)
+        {
+            if (control.ClientSize.Width <= 1 || control.ClientSize.Height <= 1) return;
+            using (var path = Rounded(control.ClientRectangle, radius))
+                control.Region = new Region(path);
+        }
+
         public static Button Button(string text, Action click)
         {
             var button = new Button
             {
-                Text = text, AutoSize = true, FlatStyle = FlatStyle.Flat, ForeColor = Text,
+                Text = text, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, FlatStyle = FlatStyle.Flat, ForeColor = Text,
                 BackColor = Panel, Margin = new Padding(0, 0, 8, 5), Padding = new Padding(8, 2, 8, 2)
             };
             button.FlatAppearance.BorderColor = Color.FromArgb(98, 68, 87);
+            button.Resize += (sender, args) => ClipCorners(button, 7);
+            ClipCorners(button, 7);
             button.Click += (sender, args) => click();
             return button;
         }
@@ -97,9 +119,13 @@ namespace Artale.Desktop
             RefreshState();
         }
 
-        public void RefreshState()
+        private string shortcut = "";
+        private static readonly string[] Symbols = { "◎", "ϟ", "∿", "◇", "✦", "✸" };
+
+        public void RefreshState(string key = null)
         {
-            string label = $"{skill.Name}，{skill.Remaining} 秒，{skill.Status}";
+            if (key != null) shortcut = key;
+            string label = $"{skill.Name}，{skill.Remaining} 秒，{skill.Status}，{shortcut}";
             if (previousLabel == label) return;
             AccessibleName = previousLabel = label;
             Invalidate();
@@ -108,27 +134,59 @@ namespace Artale.Desktop
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            int inset = compact ? 9 : 14;
+            int inset = compact ? 10 : 15;
             int width = ClientSize.Width, height = ClientSize.Height;
+            if (width < inset * 2 + 4 || height < 45) return;
             bool imminent = skill.Running && skill.Remaining <= 10;
             Color accent = imminent ? Theme.Accent : Theme.SkillColors[index];
-            g.Clear(Theme.Panel);
-            using (var border = new Pen(Focused || skill.Running ? accent : Color.FromArgb(76, 56, 75)))
-                g.DrawRectangle(border, 0, 0, width - 1, height - 1);
-            TextRenderer.DrawText(g, skill.Name, titleFont, new Rectangle(inset, inset, width - inset * 2, 23),
-                Theme.Text, TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
-            TextRenderer.DrawText(g, $"F{index + 1}", Font, new Rectangle(inset, height - 24, width - inset * 2, 16),
-                accent, TextFormatFlags.Right | TextFormatFlags.NoPadding);
-            TextRenderer.DrawText(g, skill.Remaining.ToString(), numberFont,
-                new Point(inset, inset + (compact ? 20 : 25)), imminent ? accent : Theme.Text, TextFormatFlags.NoPadding);
-            TextRenderer.DrawText(g, skill.Status, Font, new Point(inset, height - 24),
-                imminent ? accent : Theme.Muted, TextFormatFlags.NoPadding);
-            using (var track = new SolidBrush(Color.FromArgb(73, 56, 75)))
-            using (var fill = new SolidBrush(accent))
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Theme.Background);
+            var bounds = new Rectangle(1, 1, width - 3, height - 3);
+            using (var outline = Theme.Rounded(bounds, compact ? 10 : 13))
+            using (var fill = new LinearGradientBrush(bounds, Color.FromArgb(48, 36, 49), Theme.Panel, 32f))
+            using (var border = new Pen(Focused || skill.Running ? accent : Color.FromArgb(79, 58, 77)))
             {
-                int trackWidth = Math.Max(0, width - 2 * inset);
-                g.FillRectangle(track, inset, height - 6, trackWidth, 3);
-                g.FillRectangle(fill, inset, height - 6, trackWidth * skill.Remaining / skill.Duration, 3);
+                g.FillPath(fill, outline);
+                g.DrawPath(border, outline);
+            }
+
+            int titleStart = inset;
+            if (!compact)
+            {
+                var badge = new Rectangle(inset, inset, 32, 30);
+                using (var path = Theme.Rounded(badge, 7))
+                using (var brush = new SolidBrush(Color.FromArgb(42, accent)))
+                    g.FillPath(brush, path);
+                TextRenderer.DrawText(g, Symbols[index], titleFont, badge, accent,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                titleStart += 40;
+            }
+            TextRenderer.DrawText(g, skill.Name, titleFont, new Rectangle(titleStart, inset + (compact ? 0 : 5), width - titleStart - inset, 24),
+                Theme.Text, TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+
+            int badgeTop = compact ? 35 : 48;
+            int keyboardWidth = Math.Min(width - 2 * inset, TextRenderer.MeasureText(shortcut, Font).Width + 12);
+            var keyBounds = new Rectangle(width - inset - keyboardWidth, badgeTop, keyboardWidth, 21);
+            using (var path = Theme.Rounded(keyBounds, 5))
+            using (var brush = new SolidBrush(Color.FromArgb(24, 18, 29)))
+                g.FillPath(brush, path);
+            TextRenderer.DrawText(g, shortcut, Font, keyBounds, accent,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+
+            TextRenderer.DrawText(g, skill.Remaining.ToString(), numberFont,
+                new Point(inset, compact ? 30 : 44), imminent ? accent : Theme.Text, TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, skill.Status, Font, new Point(inset, height - 26),
+                imminent ? accent : Theme.Muted, TextFormatFlags.NoPadding);
+            var track = new Rectangle(inset, height - 8, width - 2 * inset, 4);
+            using (var path = Theme.Rounded(track, 2))
+            using (var brush = new SolidBrush(Color.FromArgb(73, 56, 75)))
+                g.FillPath(brush, path);
+            track.Width = track.Width * skill.Remaining / skill.Duration;
+            if (track.Width > 0)
+            {
+                using (var path = Theme.Rounded(track, 2))
+                using (var brush = new SolidBrush(accent))
+                    g.FillPath(brush, path);
             }
         }
 
@@ -150,11 +208,20 @@ namespace Artale.Desktop
         protected readonly Label Phase = Theme.Label("", Theme.Accent);
         private readonly Icon windowIcon = Theme.LoadIcon();
 
+        [DllImport("user32.dll")]
+        private static extern bool ReleaseCapture();
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr action, IntPtr parameter);
+
         protected TimerWindow(TimerState state, MainWindow main, bool compact)
         {
             State = state;
             this.main = main;
             Icon = windowIcon;
+            FormBorderStyle = FormBorderStyle.None;
+            Padding = new Padding(5);
+            Resize += (sender, args) => Theme.ClipCorners(this, LogicalToDeviceUnits(compact ? 16 : 19));
             AutoScaleMode = AutoScaleMode.Dpi;
             BackColor = Theme.Background;
             ForeColor = Theme.Text;
@@ -165,6 +232,84 @@ namespace Artale.Desktop
         }
 
         private MainWindow Controller => main ?? (MainWindow)this;
+
+        protected Control TitleBar(string title, bool canMinimize)
+        {
+            var bar = new Panel { Height = 42, Dock = DockStyle.Fill, Margin = new Padding(4, 0, 4, 3), BackColor = Theme.Panel };
+            bar.Resize += (sender, args) => Theme.ClipCorners(bar, 10);
+            MouseEventHandler move = (sender, args) =>
+            {
+                if (args.Button != MouseButtons.Left) return;
+                ReleaseCapture();
+                SendMessage(Handle, 0x00A1, (IntPtr)2, IntPtr.Zero);
+            };
+            bar.MouseDown += move;
+            var brand = Theme.Label(title, Theme.Text);
+            brand.Location = new Point(44, 10);
+            brand.MouseDown += move;
+            var icon = new PictureBox { Location = new Point(9, 7), Size = new Size(26, 26), SizeMode = PictureBoxSizeMode.Zoom };
+            var image = windowIcon.ToBitmap();
+            icon.Image = image;
+            icon.Disposed += (sender, args) => image.Dispose();
+            icon.MouseDown += move;
+            bar.Controls.Add(brand);
+            bar.Controls.Add(icon);
+
+            var controls = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Right, Width = canMinimize ? 91 : 45, FlowDirection = FlowDirection.RightToLeft,
+                WrapContents = false, Padding = new Padding(0, 4, 2, 0)
+            };
+            var close = Theme.Button("×", Close);
+            close.AccessibleName = "關閉視窗";
+            controls.Controls.Add(close);
+            if (canMinimize)
+            {
+                var minimize = Theme.Button("−", () => WindowState = FormWindowState.Minimized);
+                minimize.AccessibleName = "最小化";
+                controls.Controls.Add(minimize);
+            }
+            bar.Controls.Add(controls);
+            return bar;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            if (ClientSize.Width < 6 || ClientSize.Height < 6) return;
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var path = Theme.Rounded(new Rectangle(2, 2, ClientSize.Width - 4, ClientSize.Height - 4), 16))
+            using (var pen = new Pen(Color.FromArgb(99, 63, 82)))
+                e.Graphics.DrawPath(pen, path);
+        }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var styles = base.CreateParams;
+                styles.Style |= 0x00040000 | 0x00020000 | 0x00080000;
+                return styles;
+            }
+        }
+
+        protected override void WndProc(ref Message message)
+        {
+            if (message.Msg == 0x0083)
+            {
+                message.Result = IntPtr.Zero;
+                return;
+            }
+            base.WndProc(ref message);
+            if (message.Msg != 0x0084 || (int)message.Result != 1 || WindowState != FormWindowState.Normal) return;
+            long packed = message.LParam.ToInt64();
+            Point point = PointToClient(new Point((short)(packed & 0xffff), (short)((packed >> 16) & 0xffff)));
+            int horizontal = point.X < Padding.Left ? -1 : point.X >= ClientSize.Width - Padding.Right ? 1 : 0;
+            int vertical = point.Y < Padding.Top ? -1 : point.Y >= ClientSize.Height - Padding.Bottom ? 1 : 0;
+            if (horizontal == 0 && vertical == 0) return;
+            int[,] hit = { { 13, 12, 14 }, { 10, 1, 11 }, { 16, 15, 17 } };
+            message.Result = (IntPtr)hit[vertical + 1, horizontal + 1];
+        }
 
         protected TableLayoutPanel CardGrid(int columns)
         {
@@ -181,9 +326,10 @@ namespace Artale.Desktop
 
         protected override bool ProcessCmdKey(ref Message message, Keys key)
         {
-            if (key >= Keys.F1 && key <= Keys.F6)
+            int index = Controller.SkillForShortcut(key);
+            if (index >= 0)
             {
-                if ((message.LParam.ToInt64() & (1L << 30)) == 0) Controller.StartSkill(key - Keys.F1);
+                if ((message.LParam.ToInt64() & (1L << 30)) == 0) Controller.StartSkill(index);
                 return true;
             }
             switch (key)
@@ -200,7 +346,7 @@ namespace Artale.Desktop
         public void RefreshTimers()
         {
             if (Phase.Text != State.Phase) Phase.Text = State.Phase;
-            foreach (var card in Cards) card.RefreshState();
+            for (int i = 0; i < Cards.Length; i++) Cards[i].RefreshState(Controller.ShortcutLabel(i));
         }
 
         protected override void Dispose(bool disposing)
@@ -215,8 +361,8 @@ namespace Artale.Desktop
         public OverlayWindow(TimerState state, MainWindow main) : base(state, main, true)
         {
             Text = "阿卡伊農 · 浮動計時器";
-            ClientSize = new Size(390, 350);
-            MinimumSize = new Size(385, 375);
+            ClientSize = new Size(420, 418);
+            MinimumSize = new Size(405, 405);
             TopMost = true;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
@@ -224,18 +370,21 @@ namespace Artale.Desktop
             Location = new Point(workingArea.Right - Width - 20, workingArea.Top + 35);
             var layout = new TableLayoutPanel
             {
-                Dock = DockStyle.Fill, Padding = new Padding(9), ColumnCount = 1, RowCount = 3
+                Dock = DockStyle.Fill, Padding = new Padding(9), ColumnCount = 1, RowCount = 4
             };
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.Controls.Add(Phase, 0, 0);
-            layout.Controls.Add(CardGrid(2), 0, 1);
+            layout.Controls.Add(TitleBar("阿卡伊農 · 置頂浮窗", false), 0, 0);
+            Phase.Margin = new Padding(7, 6, 0, 5);
+            layout.Controls.Add(Phase, 0, 1);
+            layout.Controls.Add(CardGrid(2), 0, 2);
             var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
             buttons.Controls.Add(Theme.Button("F7 階段", main.TogglePhase));
             buttons.Controls.Add(Theme.Button("全部重置", main.Reset));
             buttons.Controls.Add(Theme.Button("停止", main.Stop));
-            layout.Controls.Add(buttons, 0, 2);
+            layout.Controls.Add(buttons, 0, 3);
             Controls.Add(layout);
             RefreshTimers();
         }
@@ -247,7 +396,7 @@ namespace Artale.Desktop
         private const int HotKeyMessage = 0x0312;
         private const int FirstHotkey = 80;
         private const uint NoRepeat = 0x4000;
-        private const uint ControlShift = 0x0002 | 0x0004;
+
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool RegisterHotKey(IntPtr window, int id, uint modifiers, uint virtualKey);
@@ -262,6 +411,9 @@ namespace Artale.Desktop
         private readonly ComboBox hotkeyMode = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 205 };
         private readonly CheckBox voice = new CheckBox { Text = "語音提醒", Checked = true, AutoSize = true, Margin = new Padding(0, 6, 14, 4) };
         private readonly bool[] registered = new bool[6];
+        private Keys[] bindings = ReadBindings();
+        private int activeMode;
+        private string[] shortcutLabels;
         private OverlayWindow overlay;
         private SpeechSynthesizer synthesizer;
         private readonly Image portrait = Theme.LoadPortrait();
@@ -269,46 +421,69 @@ namespace Artale.Desktop
         public MainWindow() : base(new TimerState(), null, false)
         {
             Text = "Artale · 阿卡伊農突襲計時器";
-            ClientSize = new Size(840, 650);
-            MinimumSize = new Size(675, 600);
+            ClientSize = new Size(940, 710);
+            MinimumSize = new Size(755, 685);
 
             var layout = new TableLayoutPanel
             {
-                Dock = DockStyle.Fill, Padding = new Padding(16), ColumnCount = 1, RowCount = 6
+                Dock = DockStyle.Fill, Padding = new Padding(14), ColumnCount = 1, RowCount = 8
             };
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 172));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 45));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 207));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 27));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             for (int i = 0; i < 3; i++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.Controls.Add(CreateHero(), 0, 0);
+            layout.Controls.Add(TitleBar("Artale  ·  突襲計時器", true), 0, 0);
+            layout.Controls.Add(CreateHero(), 0, 1);
 
             var controls = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(4, 10, 0, 4) };
             controls.Controls.Add(Phase);
             controls.Controls.Add(Theme.Button("F7 切換階段", TogglePhase));
             controls.Controls.Add(Theme.Button("浮動視窗", ShowOverlay));
             controls.Controls.Add(Theme.Button("全部重置", Reset));
-            layout.Controls.Add(controls, 0, 1);
-            layout.Controls.Add(CardGrid(3), 0, 2);
+            layout.Controls.Add(controls, 0, 2);
+            var skillHeading = Theme.Label("招式倒數", Theme.Text);
+            skillHeading.Margin = new Padding(7, 3, 0, 0);
+            layout.Controls.Add(skillHeading, 0, 3);
+            layout.Controls.Add(CardGrid(3), 0, 4);
 
             var options = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(4, 7, 4, 0) };
-            hotkeyMode.Items.AddRange(new object[] { "全域 F1–F6", "全域 Ctrl+Shift+F1–F6", "僅在計時器內" });
-            hotkeyMode.SelectedIndex = ReadHotkeyMode();
+            hotkeyMode.Items.AddRange(new object[] { "全域 · 使用設定按鍵", "全域 · 加上 Ctrl＋Shift", "僅在計時器內" });
+            activeMode = ReadHotkeyMode();
+            if (Hotkeys.HasConflict(bindings, activeMode)) activeMode = 0;
+            hotkeyMode.SelectedIndex = activeMode;
+            UpdateShortcutLabels();
             hotkeyMode.SelectedIndexChanged += (sender, args) =>
             {
+                int mode = hotkeyMode.SelectedIndex;
+                if (mode == activeMode) return;
+                if (Hotkeys.HasConflict(bindings, mode))
+                {
+                    hotkeyMode.SelectedIndex = activeMode;
+                    notice.Text = "這個模式會讓兩個招式共用按鍵，請先到按鍵設定修改。";
+                    return;
+                }
+                activeMode = mode;
+                SaveSetting("HotkeyMode", activeMode);
                 ConfigureHotkeys();
-                try { Registry.SetValue(@"HKEY_CURRENT_USER\" + SettingsPath, "HotkeyMode", hotkeyMode.SelectedIndex); }
-                catch (UnauthorizedAccessException) {}
-                catch (System.Security.SecurityException) {}
             };
             options.Controls.Add(Theme.Label("快捷鍵模式", Theme.Text));
             hotkeyMode.AccessibleName = "快捷鍵模式";
             options.Controls.Add(hotkeyMode);
+            options.Controls.Add(Theme.Button("按鍵設定", EditHotkeys));
             options.Controls.Add(voice);
             options.Controls.Add(Theme.Button("試聽", () => Speak("語音測試，阿卡伊農的招式即將來臨。")));
-            layout.Controls.Add(options, 0, 3);
-            layout.Controls.Add(hotkeyStatus, 0, 4);
-            layout.Controls.Add(notice, 0, 5);
+            layout.Controls.Add(options, 0, 5);
+            layout.Controls.Add(hotkeyStatus, 0, 6);
+            layout.Controls.Add(notice, 0, 7);
             Controls.Add(layout);
+            layout.SizeChanged += (sender, args) =>
+            {
+                var textSize = new Size(Math.Max(1, layout.ClientSize.Width - layout.Padding.Horizontal - 20), 0);
+                hotkeyStatus.MaximumSize = textSize;
+                notice.MaximumSize = textSize;
+            };
 
             voice.CheckedChanged += (sender, args) => { if (!voice.Checked) synthesizer?.SpeakAsyncCancelAll(); };
             Shown += (sender, args) => { ConfigureHotkeys(); ticker.Start(); };
@@ -320,26 +495,36 @@ namespace Artale.Desktop
         private Panel CreateHero()
         {
             var hero = new Panel { Dock = DockStyle.Fill, Margin = new Padding(4), BackColor = Theme.Panel };
+            hero.Resize += (sender, args) =>
+            {
+                Theme.ClipCorners(hero, 14);
+                hero.Invalidate();
+            };
             hero.Paint += (sender, args) =>
             {
                 Rectangle bounds = hero.ClientRectangle;
                 if (bounds.Width == 0 || bounds.Height == 0) return;
-                using (var fill = new LinearGradientBrush(bounds, Theme.Panel, Color.FromArgb(89, 42, 44), 4f))
+                using (var fill = new LinearGradientBrush(bounds, Color.FromArgb(36, 24, 39), Color.FromArgb(108, 48, 38), 12f))
                     args.Graphics.FillRectangle(fill, bounds);
+                args.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var ring = new Pen(Color.FromArgb(36, Theme.Accent)))
+                    for (int radius = 48; radius < 245; radius += 22)
+                        args.Graphics.DrawEllipse(ring, (int)(bounds.Width * .77) - radius,
+                            bounds.Height / 2 - radius, radius * 2, radius * 2);
                 int width = portrait.Width * bounds.Height / portrait.Height;
                 args.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                args.Graphics.DrawImage(portrait, bounds.Right - width - 40, 0, width, bounds.Height);
+                args.Graphics.DrawImage(portrait, (int)(bounds.Width * .77) - width / 2, 4, width, bounds.Height - 8);
             };
-            var caption = Theme.Label("ARTALE  ·  WINDOWS 桌面版", Theme.Accent);
+            var caption = Theme.Label("◆  ARTALE RAID TIMER", Theme.Accent);
             caption.BackColor = Color.Transparent;
-            caption.Location = new Point(20, 24);
+            caption.Location = new Point(24, 27);
             var title = Theme.Label("阿卡伊農", Theme.Text);
-            title.Font = new Font("Microsoft JhengHei UI", 31, FontStyle.Bold);
+            title.Font = new Font("Microsoft JhengHei UI", 37, FontStyle.Bold);
             title.BackColor = Color.Transparent;
-            title.Location = new Point(16, 47);
+            title.Location = new Point(19, 51);
             var help = Theme.Label("看見出招按一次，下次再按立即重啟。", Theme.Muted);
             help.BackColor = Color.Transparent;
-            help.Location = new Point(20, 116);
+            help.Location = new Point(24, 132);
             hero.Controls.AddRange(new Control[] { caption, title, help });
             return hero;
         }
@@ -421,7 +606,7 @@ namespace Artale.Desktop
             if (overlay != null) { overlay.Activate(); return; }
             overlay = new OverlayWindow(State, this);
             overlay.FormClosed += (sender, args) => overlay = null;
-            overlay.Show(this);
+            overlay.Show();
         }
 
         private static int ReadHotkeyMode()
@@ -439,22 +624,97 @@ namespace Artale.Desktop
             return 0;
         }
 
+        private static Keys[] ReadBindings()
+        {
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(SettingsPath))
+                {
+                    if (key?.GetValue("SkillKeys") is string[] stored && stored.Length == 6)
+                    {
+                        var result = new Keys[stored.Length];
+                        for (int i = 0; i < result.Length; i++)
+                        {
+                            if (!int.TryParse(stored[i], out int value) || !Hotkeys.IsSupported((Keys)value))
+                                return Hotkeys.Defaults();
+                            result[i] = (Keys)value;
+                        }
+                        if (!Hotkeys.HasConflict(result, 0)) return result;
+                    }
+                }
+            }
+            catch (UnauthorizedAccessException) {}
+            catch (System.Security.SecurityException) {}
+            return Hotkeys.Defaults();
+        }
+
+        private bool SaveSetting(string name, object value)
+        {
+            try
+            {
+                Registry.SetValue(@"HKEY_CURRENT_USER\" + SettingsPath, name, value);
+                return true;
+            }
+            catch (UnauthorizedAccessException) {}
+            catch (System.Security.SecurityException) {}
+            notice.Text = "Windows 無法儲存設定，本次開啟期間仍可使用。";
+            return false;
+        }
+
+        private Keys EffectiveKey(int index) => Hotkeys.Effective(bindings[index], activeMode);
+
+        private void UpdateShortcutLabels() => shortcutLabels = bindings
+            .Select((key, index) => Hotkeys.Name(EffectiveKey(index))).ToArray();
+
+        public string ShortcutLabel(int index) => shortcutLabels[index];
+
+        public int SkillForShortcut(Keys key)
+        {
+            for (int i = 0; i < bindings.Length; i++)
+                if (EffectiveKey(i) == key) return i;
+            return -1;
+        }
+
+        private void EditHotkeys()
+        {
+            UnregisterHotkeys();
+            try
+            {
+                using (var dialog = new HotkeyDialog(State.Skills, bindings, activeMode))
+                {
+                    dialog.TopMost = overlay != null;
+                    if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                    bindings = dialog.Bindings;
+                    if (SaveSetting("SkillKeys", bindings.Select(key => ((int)key).ToString()).ToArray()))
+                        notice.Text = "已儲存招式快捷鍵。";
+                }
+            }
+            finally
+            {
+                ConfigureHotkeys();
+            }
+        }
+
         private void ConfigureHotkeys()
         {
             UnregisterHotkeys();
-            int mode = hotkeyMode.SelectedIndex;
-            if (mode == 2)
+            UpdateShortcutLabels();
+            RefreshBoth();
+            if (activeMode == 2)
             {
-                hotkeyStatus.Text = "F1–F6 只在計時器或浮窗取得焦點時生效。";
+                hotkeyStatus.Text = "自訂按鍵只在計時器或浮窗取得焦點時生效。";
                 return;
             }
-            uint modifiers = NoRepeat | (mode == 1 ? ControlShift : 0);
             for (int i = 0; i < registered.Length; i++)
-                registered[i] = RegisterHotKey(Handle, FirstHotkey + i, modifiers, (uint)Keys.F1 + (uint)i);
-            string unavailable = string.Join("、", registered.Select((ok, i) => ok ? null : $"F{i + 1}").Where(key => key != null));
+            {
+                Keys key = EffectiveKey(i);
+                registered[i] = RegisterHotKey(Handle, FirstHotkey + i, NoRepeat | Hotkeys.WindowsModifiers(key),
+                    (uint)(key & Keys.KeyCode));
+            }
+            var unavailable = registered.Select((ok, i) => ok ? null : ShortcutLabel(i)).Where(key => key != null).ToArray();
             hotkeyStatus.Text = unavailable.Length == 0
-                ? (mode == 0 ? "全域 F1–F6 已啟用，遊戲不會收到這六個鍵。" : "全域 Ctrl+Shift+F1–F6 已啟用。")
-                : "無法註冊 " + unavailable + "，可切換快捷鍵模式或點招式卡片。";
+                ? "全域快捷鍵已啟用。遊戲視窗取得焦點時也能操作。"
+                : "無法註冊 " + string.Join("、", unavailable) + "。請更換按鍵或點擊招式卡片。";
         }
 
         private void UnregisterHotkeys()
@@ -475,7 +735,11 @@ namespace Artale.Desktop
                 int index = message.WParam.ToInt32() - FirstHotkey;
                 if (index >= 0 && index < registered.Length && registered[index])
                 {
-                    StartSkill(index);
+                    long packed = message.LParam.ToInt64();
+                    Keys key = EffectiveKey(index);
+                    if ((packed & 0x0007) == Hotkeys.WindowsModifiers(key) &&
+                        ((packed >> 16) & 0xffff) == (long)(key & Keys.KeyCode))
+                        StartSkill(index);
                     return;
                 }
             }
@@ -485,6 +749,7 @@ namespace Artale.Desktop
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             UnregisterHotkeys();
+            overlay?.Close();
             ticker.Stop();
             base.OnFormClosed(e);
         }

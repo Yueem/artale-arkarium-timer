@@ -2,7 +2,7 @@ Unicode true
 !include "MUI2.nsh"
 
 !ifndef VERSION
-  !define VERSION "2.0.0"
+  !define VERSION "2.1.0"
 !endif
 !define APP "Artale Arkarium Desktop"
 !define EXE "Artale-Arkarium-Desktop.exe"
@@ -10,6 +10,7 @@ Unicode true
 !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ArtaleArkariumDesktop"
 
 Name "${APP}"
+BrandingText "Artale · Arkarium Timer"
 OutFile "../Artale-Arkarium-Desktop-Setup-${VERSION}.exe"
 InstallDir "$LOCALAPPDATA\${APP}"
 InstallDirRegKey HKCU "${REGKEY}" "InstallLocation"
@@ -18,6 +19,13 @@ SetCompressor /SOLID lzma
 VIProductVersion "${VERSION}.0"
 
 !define MUI_ICON "../assets/arkarium-icon.ico"
+!define MUI_BGCOLOR "FFF3EE"
+!define MUI_TEXTCOLOR "331E2A"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_HEADERIMAGE_BITMAP "art/desktop-header.bmp"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "art/desktop-sidebar.bmp"
+!define MUI_INSTFILESPAGE_COLORS "F6E6EE 241722"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION OpenTimer

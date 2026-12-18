@@ -2,21 +2,23 @@
 
 在遊戲中看到阿卡伊農出招，**按一次對應鍵就開始倒數，下次出招再按同一鍵就從完整秒數重新倒數**。Windows 桌面版可在遊戲取得焦點時接收全域快捷鍵，並用置頂浮窗同步顯示倒數。
 
-**[⬇️ 下載 Windows 桌面版 v2.0.0（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.0.0/downloads/Artale-Arkarium-Desktop-Setup-2.0.0.exe)** · [📋 發行說明](../../releases/tag/v2.0.0) · [🌐 網頁版](../../releases/tag/v1.0.1)
+**[⬇️ 下載 Windows 桌面版 v2.1.0（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.1.0/downloads/Artale-Arkarium-Desktop-Setup-2.1.0.exe)** · [📋 發行說明](../../releases/tag/v2.1.0) · [🌐 網頁版](../../releases/tag/v1.0.1)
 
 ## 📦 安裝與啟動
 
-1. 下載並執行 `Artale-Arkarium-Desktop-Setup-2.0.0.exe`，依安裝精靈選擇資料夾。
+1. 下載並執行 `Artale-Arkarium-Desktop-Setup-2.1.0.exe`，依安裝精靈選擇資料夾。
 2. 從開始功能表開啟 **Artale Arkarium Desktop**。需要 Windows 10／11 與 .NET Framework 4.8 或更新版本。
-3. 確認畫面顯示全域快捷鍵已啟用，再切回遊戲。可以將計時器最小化，或點「浮動視窗」保留置頂的小視窗。
+3. 確認畫面顯示全域快捷鍵已啟用，再切回遊戲。可以將計時器最小化，或點「浮動視窗」保留置頂的小視窗。主視窗、浮窗和安裝精靈皆使用相同的阿卡伊農主題。
 
-## ⌨️ 全域快捷鍵
+## ⌨️ 全域與自訂快捷鍵
+
+在主視窗點「按鍵設定」，再點要修改的招式並按下新鍵。支援英數字、數字鍵盤與功能鍵，可搭配 Ctrl、Alt、Shift。按「儲存」套用，主視窗與浮窗會同步更新。設定會保留到下次啟動，也可以一鍵恢復預設。
 
 | 模式 | 怎麼用 |
 | --- | --- |
-| **全域 F1–F6（預設）** | 切回遊戲後直接按 F1–F6。成功註冊的 F 鍵會由計時器接收。 |
-| **全域 Ctrl＋Shift＋F1–F6** | 用組合鍵控制倒數，保留遊戲的單獨 F1–F6 按鍵。 |
-| **僅在計時器內** | 在主視窗或浮窗取得焦點時按 F1–F6。 |
+| **全域 · 使用設定按鍵（預設）** | 切回遊戲後直接按設定的鍵。預設為 F1–F6。 |
+| **全域 · 加上 Ctrl＋Shift** | 在設定的鍵上加 Ctrl＋Shift，讓遊戲可繼續使用單獨的按鍵。 |
+| **僅在計時器內** | 在主視窗或浮窗取得焦點時按設定的鍵。 |
 
 如果畫面提示按鍵已被占用，可切換快捷鍵模式，也可以直接點擊招式卡片。
 
@@ -54,10 +56,10 @@ public void StartSkill(int index)
 
 ```powershell
 dotnet build desktop/Artale.Desktop.csproj -c Release
-makensis -WX -DVERSION=2.0.0 installer/desktop.nsi
+makensis -WX -DVERSION=2.1.0 installer/desktop.nsi
 ```
 
-安裝檔 `Artale-Arkarium-Desktop-Setup-2.0.0.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
+安裝檔 `Artale-Arkarium-Desktop-Setup-2.1.0.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
 
 ## 🌐 網頁版與畫面參考
 

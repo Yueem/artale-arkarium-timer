@@ -1,0 +1,163 @@
+using System;
+using System.Drawing;
+using System.Linq;
+using System.Windows.Forms;
+
+namespace Artale.Desktop
+{
+    internal static class Hotkeys
+    {
+        public const Keys GlobalPrefix = Keys.Control | Keys.Shift;
+
+        public static Keys[] Defaults() => Enumerable.Range(0, 6).Select(index => Keys.F1 + index).ToArray();
+
+        public static Keys Effective(Keys binding, int mode) => mode == 1 ? binding | GlobalPrefix : binding;
+
+        public static bool IsSupported(Keys binding)
+        {
+            Keys key = binding & Keys.KeyCode;
+            if ((binding & ~(Keys.KeyCode | Keys.Control | Keys.Shift | Keys.Alt)) != 0) return false;
+            if (key == Keys.F12 || binding == Keys.F7 || binding == (Keys.Alt | Keys.F4)) return false;
+
+            return (key >= Keys.A && key <= Keys.Z) || (key >= Keys.D0 && key <= Keys.D9) ||
+                (key >= Keys.NumPad0 && key <= Keys.NumPad9) || (key >= Keys.F1 && key <= Keys.F24);
+        }
+
+        public static bool HasConflict(Keys[] bindings, int mode) =>
+            bindings.Distinct().Count() != bindings.Length ||
+            bindings.Select(binding => Effective(binding, mode)).Distinct().Count() != bindings.Length;
+
+        public static uint WindowsModifiers(Keys binding)
+        {
+            uint mods = 0;
+            if ((binding & Keys.Alt) != 0) mods |= 1;
+            if ((binding & Keys.Control) != 0) mods |= 2;
+            if ((binding & Keys.Shift) != 0) mods |= 4;
+            return mods;
+        }
+
+        public static string Name(Keys binding)
+        {
+            Keys key = binding & Keys.KeyCode;
+            string name = key >= Keys.D0 && key <= Keys.D9 ? (key - Keys.D0).ToString() : key.ToString();
+            if (key >= Keys.NumPad0 && key <= Keys.NumPad9) name = "Num " + (key - Keys.NumPad0);
+            string prefix = "";
+            if ((binding & Keys.Control) != 0) prefix += "Ctrl+";
+            if ((binding & Keys.Alt) != 0) prefix += "Alt+";
+            if ((binding & Keys.Shift) != 0) prefix += "Shift+";
+            return prefix + name;
+        }
+    }
+
+    internal sealed class HotkeyDialog : Form
+    {
+        public readonly Keys[] Bindings;
+        private readonly Button[] buttons;
+        private readonly Label feedback = Theme.Label("", Theme.Accent);
+        private readonly int mode;
+        private int capturing = -1;
+
+        public HotkeyDialog(Skill[] skills, Keys[] bindings, int mode)
+        {
+            this.mode = mode;
+            Bindings = (Keys[])bindings.Clone();
+            Text = "招式快捷鍵設定";
+            StartPosition = FormStartPosition.CenterParent;
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = false;
+            MinimizeBox = false;
+            ShowInTaskbar = false;
+            ClientSize = new Size(470, 435);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            BackColor = Theme.Background;
+            ForeColor = Theme.Text;
+            Font = new Font("Microsoft JhengHei UI", 10);
+
+            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(17), ColumnCount = 2, RowCount = 9 };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+            var intro = Theme.Label("點選招式的按鍵，再按下想使用的鍵。\n支援英數字、數字鍵盤與功能鍵，可搭配 Ctrl、Alt、Shift。", Theme.Muted);
+            layout.Controls.Add(intro, 0, 0);
+            layout.SetColumnSpan(intro, 2);
+            buttons = skills.Select((skill, index) =>
+            {
+                layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / skills.Length));
+                layout.Controls.Add(Theme.Label(skill.Name, Theme.Text), 0, index + 1);
+                var button = Theme.Button("", () =>
+                {
+                    capturing = index;
+                    feedback.Text = "請按新快捷鍵。Esc 取消這次輸入。";
+                    ShowBindings();
+                });
+                button.Dock = DockStyle.Fill;
+                layout.Controls.Add(button, 1, index + 1);
+                return button;
+            }).ToArray();
+
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 47));
+            layout.Controls.Add(feedback, 0, 7);
+            layout.SetColumnSpan(feedback, 2);
+
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+            var actions = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, WrapContents = false };
+            var save = Theme.Button("儲存", () =>
+            {
+                if (Hotkeys.HasConflict(Bindings, mode))
+                {
+                    feedback.Text = "各招式需要不同的按鍵，也請檢查目前模式加上的修飾鍵。";
+                    return;
+                }
+                DialogResult = DialogResult.OK;
+                Close();
+            });
+            var cancel = Theme.Button("取消", Close);
+            cancel.DialogResult = DialogResult.Cancel;
+            CancelButton = cancel;
+            actions.Controls.Add(save);
+            actions.Controls.Add(cancel);
+            actions.Controls.Add(Theme.Button("恢復預設", () =>
+            {
+                Array.Copy(Hotkeys.Defaults(), Bindings, Bindings.Length);
+                capturing = -1;
+                feedback.Text = "";
+                ShowBindings();
+            }));
+            layout.Controls.Add(actions, 0, 8);
+            layout.SetColumnSpan(actions, 2);
+            Controls.Add(layout);
+            ShowBindings();
+        }
+
+        private void ShowBindings()
+        {
+            for (int i = 0; i < buttons.Length; i++)
+                buttons[i].Text = i == capturing ? "等待輸入…" : Hotkeys.Name(Bindings[i]);
+        }
+
+        protected override bool ProcessCmdKey(ref Message message, Keys keyData)
+        {
+            if (capturing < 0) return base.ProcessCmdKey(ref message, keyData);
+            if (keyData == Keys.Escape)
+            {
+                capturing = -1;
+                feedback.Text = "";
+                ShowBindings();
+                return true;
+            }
+            Keys key = keyData & Keys.KeyCode;
+            if (key == Keys.ControlKey || key == Keys.ShiftKey || key == Keys.Menu ||
+                (message.LParam.ToInt64() & (1L << 30)) != 0) return true;
+            if (!Hotkeys.IsSupported(keyData))
+            {
+                feedback.Text = "這個按鍵無法指定，請試試其他按鍵。";
+                return true;
+            }
+            Bindings[capturing] = keyData;
+            capturing = -1;
+            feedback.Text = mode == 1 ? "全域模式會額外加上 Ctrl＋Shift。" : "";
+            ShowBindings();
+            return true;
+        }
+    }
+}
