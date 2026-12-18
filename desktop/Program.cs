@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Linq;
 using System.Media;
 using System.Reflection;
@@ -126,6 +127,12 @@ namespace Artale.Desktop
             numberFonts = compact ? Array.Empty<Font>() : new[] { 32, 25, 20, 15, 12 }
                 .Select(size => new Font("Consolas", size, FontStyle.Bold)).ToArray();
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            if (!compact)
+            {
+                SetStyle(ControlStyles.SupportsTransparentBackColor, true);
+                SetStyle(ControlStyles.Opaque, false);
+                BackColor = Color.Transparent;
+            }
             Dock = DockStyle.Fill;
             Margin = new Padding(4);
             Click += (sender, args) => start();
@@ -159,11 +166,17 @@ namespace Artale.Desktop
             Color tone = Theme.SkillColors[index];
             Color accent = imminent || due ? Theme.Accent : tone;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.Clear(Theme.Background);
+            if (compact) g.Clear(Theme.Background);
             var bounds = new Rectangle(1, 1, width - 3, height - 3);
+            Color fillStart = imminent ? Color.FromArgb(86, 44, 38) : Color.FromArgb(47, 36, 51);
+            Color fillEnd = Theme.Background;
+            if (!compact)
+            {
+                fillStart = Color.FromArgb(228, fillStart);
+                fillEnd = Color.FromArgb(218, fillEnd);
+            }
             using (var outline = Theme.Rounded(bounds, compact ? 10 : 13))
-            using (var fill = new LinearGradientBrush(bounds, imminent ? Color.FromArgb(86, 44, 38) : Color.FromArgb(47, 36, 51),
-                Theme.Background, 32f))
+            using (var fill = new LinearGradientBrush(bounds, fillStart, fillEnd, 32f))
             using (var border = new Pen(Focused || skill.Running || due ? accent : Color.FromArgb(79, 58, 77)))
             {
                 g.FillPath(fill, outline);
@@ -553,7 +566,7 @@ namespace Artale.Desktop
                 overlayEyes = new EyeButton[Cards.Length];
                 cardTiles = Cards.Select((card, i) =>
                 {
-                    var tile = new Panel { Dock = DockStyle.Fill, Margin = card.Margin };
+                    var tile = new Panel { Dock = DockStyle.Fill, Margin = card.Margin, BackColor = Color.Transparent };
                     var eye = new EyeButton(state.Skills[i].Name, () => Controller.ToggleOverlaySkill(i));
                     overlayEyes[i] = eye;
                     card.Margin = new Padding(0);
@@ -700,7 +713,7 @@ namespace Artale.Desktop
 
         protected TableLayoutPanel CardGrid(int columns)
         {
-            var grid = new TableLayoutPanel { Dock = DockStyle.Fill, Margin = new Padding(0) };
+            var grid = new TableLayoutPanel { Dock = DockStyle.Fill, Margin = new Padding(0), BackColor = Color.Transparent };
             ArrangeCards(grid, columns, cardTiles);
             return grid;
         }
@@ -986,54 +999,58 @@ namespace Artale.Desktop
         private OverlayWindow overlay;
         private SpeechSynthesizer synthesizer;
         private readonly Image portrait = Theme.LoadPortrait();
+        private Bitmap wallpaper;
+        private int wallpaperDpi;
 
         public MainWindow() : base(new TimerState(), null, false)
         {
             Text = "Artale · 阿卡伊農突襲計時器";
-            ClientSize = new Size(940, 710);
-            MinimumSize = new Size(690, 610);
+            ClientSize = new Size(940, 630);
+            MinimumSize = new Size(690, 540);
 
             var layout = new TableLayoutPanel
             {
-                Dock = DockStyle.Fill, Padding = new Padding(14), ColumnCount = 1, RowCount = 8
+                Dock = DockStyle.Fill, Padding = new Padding(14), ColumnCount = 1, RowCount = 8, BackColor = Color.Transparent
             };
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 45));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 27));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             for (int i = 0; i < 3; i++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            var heroRow = new RowStyle(SizeType.Absolute, 270);
-            layout.RowStyles.Add(heroRow);
             layout.Controls.Add(TitleBar("Artale  ·  突襲計時器", true), 0, 0);
+            layout.Controls.Add(CreateIntro(), 0, 1);
 
-            var controls = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(4, 10, 0, 4) };
+            var controls = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(4, 10, 0, 4), BackColor = Color.Transparent
+            };
             controls.Controls.Add(Theme.Button("浮動視窗", ShowOverlay));
             controls.Controls.Add(Theme.Button("全部重置", Reset));
-            layout.Controls.Add(controls, 0, 1);
-            var heading = new FlowLayoutPanel { Dock = DockStyle.Fill, Margin = new Padding(7, 0, 7, 0) };
+            layout.Controls.Add(controls, 0, 2);
+            var heading = new FlowLayoutPanel { Dock = DockStyle.Fill, Margin = new Padding(7, 0, 7, 0), BackColor = Color.Transparent };
             var skillHeading = Theme.Label("招式倒數", Theme.Text);
             heading.Controls.Add(skillHeading);
             heading.Controls.Add(RunningSummary);
-            layout.Controls.Add(heading, 0, 2);
-            layout.Controls.Add(CardGrid(4), 0, 3);
+            layout.Controls.Add(heading, 0, 3);
+            layout.Controls.Add(CardGrid(4), 0, 4);
 
-            var options = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(4, 7, 4, 0) };
+            var options = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(4, 7, 4, 0), BackColor = Color.Transparent
+            };
             UpdateShortcutLabels();
             options.Controls.Add(Theme.Button("按鍵設定", EditHotkeys));
             options.Controls.Add(voice);
             options.Controls.Add(Theme.Button("試聽", () => Speak(State.Skills[0].WarningSpeech)));
-            layout.Controls.Add(options, 0, 4);
-            layout.Controls.Add(hotkeyStatus, 0, 5);
-            layout.Controls.Add(notice, 0, 6);
-            layout.Controls.Add(CreateHero(), 0, 7);
+            layout.Controls.Add(options, 0, 5);
+            layout.Controls.Add(hotkeyStatus, 0, 6);
+            layout.Controls.Add(notice, 0, 7);
             layout.SizeChanged += (sender, args) =>
             {
                 var textSize = new Size(Math.Max(1, layout.ClientSize.Width - layout.Padding.Horizontal - 20), 0);
                 hotkeyStatus.MaximumSize = textSize;
                 notice.MaximumSize = textSize;
-                float height = Math.Max(LogicalToDeviceUnits(184),
-                    Math.Min(LogicalToDeviceUnits(280), layout.ClientSize.Height - LogicalToDeviceUnits(424)));
-                if (heroRow.Height != height) heroRow.Height = height;
             };
             Controls.Add(layout);
             AddResizeGrip();
@@ -1051,52 +1068,70 @@ namespace Artale.Desktop
             notice.Text = "每輪剩 10 秒提醒一次 · F12 全部重置 · Pause 停止";
         }
 
-        private Panel CreateHero()
+        private static Control CreateIntro()
         {
-            var hero = new Panel { Dock = DockStyle.Fill, Margin = new Padding(4), BackColor = Theme.Panel };
-            hero.Paint += (sender, args) =>
+            var intro = new FlowLayoutPanel
             {
-                Rectangle bounds = hero.ClientRectangle;
-                if (bounds.Width == 0 || bounds.Height == 0) return;
-                int inset = LogicalToDeviceUnits(8);
-                int artLeft = bounds.Width * 55 / 100;
-                int artWidth = bounds.Width - artLeft;
-                int artCenter = artLeft + artWidth / 2;
-                using (var fill = new LinearGradientBrush(bounds, Color.FromArgb(36, 24, 39), Color.FromArgb(108, 48, 38), 12f))
-                    args.Graphics.FillRectangle(fill, bounds);
-                args.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                using (var ring = new Pen(Color.FromArgb(36, Theme.Accent)))
-                    for (int radius = 48; radius < 245; radius += 22)
-                        args.Graphics.DrawEllipse(ring, artCenter - radius,
-                            bounds.Height / 2 - radius, radius * 2, radius * 2);
-                if (artWidth <= 2 * inset || bounds.Height <= 2 * inset) return;
-                double scale = Math.Min((artWidth - 2 * inset) / (double)portrait.Width,
-                    (bounds.Height - 2 * inset) / (double)portrait.Height);
-                int width = (int)Math.Round(portrait.Width * scale);
-                int height = (int)Math.Round(portrait.Height * scale);
-                args.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                args.Graphics.DrawImage(portrait, artCenter - width / 2, bounds.Bottom - inset - height, width, height);
+                Dock = DockStyle.Fill, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false,
+                Margin = new Padding(7, 12, 7, 4), BackColor = Color.Transparent
             };
-            var caption = Theme.Label("◆  ARTALE RAID TIMER", Theme.Accent);
-            caption.BackColor = Color.Transparent;
             var title = Theme.Label("阿卡伊農", Theme.Text);
-            title.Font = new Font("Microsoft JhengHei UI", 37, FontStyle.Bold);
-            title.BackColor = Color.Transparent;
+            var titleFont = new Font("Microsoft JhengHei UI", 25, FontStyle.Bold);
+            title.Font = titleFont;
+            title.Disposed += (sender, args) => titleFont.Dispose();
             var help = Theme.Label("看見出招按一次，下次再按立即重啟。", Theme.Muted);
-            help.BackColor = Color.Transparent;
-            hero.Controls.AddRange(new Control[] { caption, title, help });
-            hero.Resize += (sender, args) =>
+            intro.Controls.AddRange(new Control[] { title, help });
+            return intro;
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            Rectangle bounds = ClientRectangle;
+            if (portrait == null || Disposing || bounds.Width <= 0 || bounds.Height <= 0)
             {
-                Theme.ClipCorners(hero, LogicalToDeviceUnits(14));
-                int gap = LogicalToDeviceUnits(6);
-                int blockHeight = caption.Height + title.Height + help.Height + 2 * gap;
-                int top = Math.Max(gap, (hero.ClientSize.Height - blockHeight) / 2);
-                caption.Location = new Point(LogicalToDeviceUnits(24), top);
-                title.Location = new Point(LogicalToDeviceUnits(19), caption.Bottom + gap);
-                help.Location = new Point(LogicalToDeviceUnits(24), title.Bottom + gap);
-                hero.Invalidate();
-            };
-            return hero;
+                base.OnPaintBackground(e);
+                return;
+            }
+
+            // Transparent cards and labels can reuse the same render for every repaint at this size.
+            if (wallpaper == null || wallpaper.Size != bounds.Size || wallpaperDpi != DeviceDpi)
+            {
+                var previous = wallpaper;
+                wallpaper = RenderWallpaper(bounds);
+                wallpaperDpi = DeviceDpi;
+                previous?.Dispose();
+            }
+            e.Graphics.DrawImageUnscaled(wallpaper, Point.Empty);
+        }
+
+        private Bitmap RenderWallpaper(Rectangle bounds)
+        {
+            var bitmap = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppPArgb);
+            using (var graphics = Graphics.FromImage(bitmap))
+            using (var gradient = new LinearGradientBrush(bounds, Theme.Background, Color.FromArgb(68, 30, 30), 25f))
+            using (var ring = new Pen(Color.FromArgb(33, Theme.Accent)))
+            using (var tint = new ImageAttributes())
+            {
+                graphics.FillRectangle(gradient, bounds);
+                graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                int centerX = bounds.Width * 77 / 100;
+                int centerY = bounds.Height * 56 / 100;
+                for (int step = 0; step < 7; step++)
+                {
+                    int radius = LogicalToDeviceUnits(95 + step * 34);
+                    graphics.DrawEllipse(ring, centerX - radius, centerY - radius, 2 * radius, 2 * radius);
+                }
+
+                double scale = Math.Min(bounds.Height * .90 / portrait.Height, bounds.Width * .53 / portrait.Width);
+                int width = Math.Max(1, (int)Math.Round(portrait.Width * scale));
+                int height = Math.Max(1, (int)Math.Round(portrait.Height * scale));
+                var destination = new Rectangle(bounds.Right - LogicalToDeviceUnits(27) - width,
+                    bounds.Bottom - LogicalToDeviceUnits(7) - height, width, height);
+                tint.SetColorMatrix(new ColorMatrix { Matrix33 = .72f });
+                graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                graphics.DrawImage(portrait, destination, 0, 0, portrait.Width, portrait.Height, GraphicsUnit.Pixel, tint);
+            }
+            return bitmap;
         }
 
         public void StartSkill(int index)
@@ -1311,6 +1346,7 @@ namespace Artale.Desktop
                 keyboard.Dispose();
                 ticker.Dispose();
                 synthesizer?.Dispose();
+                wallpaper?.Dispose();
                 portrait.Dispose();
             }
             base.Dispose(disposing);
