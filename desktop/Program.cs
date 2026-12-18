@@ -39,7 +39,8 @@ namespace Artale.Desktop
         {
             Color.FromArgb(202, 174, 255), Color.FromArgb(144, 177, 255),
             Color.FromArgb(235, 163, 248), Color.FromArgb(132, 216, 255),
-            Color.FromArgb(160, 223, 250), Color.FromArgb(255, 163, 139), Color.FromArgb(255, 218, 130)
+            Color.FromArgb(160, 223, 250), Color.FromArgb(255, 163, 139), Color.FromArgb(255, 218, 130),
+            Color.FromArgb(182, 218, 198)
         };
 
         public static GraphicsPath Rounded(Rectangle bounds, int radius)
@@ -983,12 +984,10 @@ namespace Artale.Desktop
         private readonly Label notice = Theme.Label("", Theme.Muted);
         private readonly Label hotkeyStatus = Theme.Label("", Theme.Muted);
         private readonly CheckBox voice = new CheckBox { Text = "語音提醒", Checked = true, AutoSize = true, Margin = new Padding(0, 6, 14, 4) };
-        private const string OverlayMaskKey = "OverlaySkillMaskV2";
+        private const string OverlayMaskKey = "OverlaySkillMaskV3";
         private readonly bool[] registered = new bool[TimerState.SkillCount];
         private Keys[] bindings = ReadBindings();
-        public int OverlaySkillMask { get; private set; } = ReadIntSetting(OverlayMaskKey,
-            OverlayLayout.IncludeNewSkills(ReadIntSetting("OverlaySkillMask", OverlayLayout.LegacySkillsMask, 0, OverlayLayout.LegacySkillsMask)),
-            0, OverlayLayout.AllSkillsMask);
+        public int OverlaySkillMask { get; private set; } = ReadOverlaySkillMask();
         private string[] shortcutLabels;
         private OverlayWindow overlay;
         private SpeechSynthesizer synthesizer;
@@ -1205,6 +1204,15 @@ namespace Artale.Desktop
             catch (UnauthorizedAccessException) {}
             catch (System.Security.SecurityException) {}
             return fallback;
+        }
+
+        private static int ReadOverlaySkillMask()
+        {
+            int bossMask = ReadIntSetting("OverlaySkillMask", OverlayLayout.LegacySkillsMask, 0, OverlayLayout.LegacySkillsMask);
+            int previousMask = ReadIntSetting("OverlaySkillMaskV2", bossMask | (1 << TimerState.BossSkillCount),
+                0, OverlayLayout.PotLidSkillsMask);
+            return ReadIntSetting(OverlayMaskKey, OverlayLayout.IncludeNewSkills(previousMask, OverlayLayout.PotLidSkillsMask),
+                0, OverlayLayout.AllSkillsMask);
         }
 
         private static Keys[] ReadBindings()

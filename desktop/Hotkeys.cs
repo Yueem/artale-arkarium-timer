@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
@@ -24,7 +25,7 @@ namespace Artale.Desktop
         public static Keys[] RestoreBindings(string[] stored)
         {
             var defaults = Defaults();
-            if (stored == null || (stored.Length != TimerState.BossSkillCount && stored.Length != defaults.Length))
+            if (stored == null || stored.Length < TimerState.BossSkillCount || stored.Length > defaults.Length)
                 return defaults;
             var bindings = (Keys[])defaults.Clone();
             for (int i = 0; i < stored.Length; i++)
@@ -33,7 +34,21 @@ namespace Artale.Desktop
                     return defaults;
                 bindings[i] = (Keys)value;
             }
-            return HasConflict(bindings) ? defaults : bindings;
+            var used = new HashSet<Keys>(bindings.Take(stored.Length));
+            if (used.Count != stored.Length) return defaults;
+
+            for (int i = stored.Length; i < bindings.Length; i++)
+            {
+                Keys binding = defaults[i];
+                if (used.Contains(binding))
+                {
+                    binding = Enumerable.Range((int)binding + 1, (int)Keys.F24 - (int)binding)
+                        .Select(key => (Keys)key).First(key => IsSupported(key) && !used.Contains(key));
+                }
+                bindings[i] = binding;
+                used.Add(binding);
+            }
+            return bindings;
         }
 
         public static uint WindowsModifiers(Keys binding)

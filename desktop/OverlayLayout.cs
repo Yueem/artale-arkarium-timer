@@ -14,10 +14,11 @@ namespace Artale.Desktop
     internal static class OverlayLayout
     {
         public const int LegacySkillsMask = (1 << TimerState.BossSkillCount) - 1;
+        public const int PotLidSkillsMask = (1 << TimerState.PotLidSkillCount) - 1;
         public const int AllSkillsMask = (1 << TimerState.SkillCount) - 1;
 
-        public static int IncludeNewSkills(int legacyMask) =>
-            (legacyMask & LegacySkillsMask) | (AllSkillsMask & ~LegacySkillsMask);
+        public static int IncludeNewSkills(int legacyMask, int previousSkillsMask = LegacySkillsMask) =>
+            (legacyMask & previousSkillsMask) | (AllSkillsMask & ~previousSkillsMask);
 
         public static bool IsVisible(int mask, int index) => (mask & (1 << index)) != 0;
 

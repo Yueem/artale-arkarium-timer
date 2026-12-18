@@ -97,13 +97,15 @@ namespace Artale.Desktop
     internal sealed class TimerState
     {
         public const int BossSkillCount = 6;
-        public const int SkillCount = BossSkillCount + 1;
+        public const int PotLidSkillCount = BossSkillCount + 1;
+        public const int SkillCount = PotLidSkillCount + 1;
 
         public readonly Skill[] Skills =
         {
             new Skill("魅惑", 90), new Skill("閃電", 30), new Skill("白蛇", 150),
             new Skill("反盾停手", 110, narrowName: "反盾", spokenName: "反盾", appearanceSpeech: "反盾停手", appearanceSeconds: 3), new Skill("活屍（聖盾釋放）", 120, "活屍"), new Skill("異界的祭祀", 180, narrowName: "祭祀", spokenName: "小怪"),
-            new Skill("鍋蓋", 60, completionSpeech: "翔哥鍋蓋")
+            new Skill("鍋蓋", 60, completionSpeech: "翔哥鍋蓋"),
+            new Skill("煙霧彈", 60, spokenName: "煙霧", appearanceSpeech: "煙霧消失")
         };
 
         public int RunningCount => Skills.Count(skill => skill.Running);
