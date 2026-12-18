@@ -2,11 +2,11 @@
 
 在遊戲中看到阿卡伊農出招，**按一次對應鍵就開始倒數，下次出招再按同一鍵就從完整秒數重新倒數**。Windows 桌面版可在遊戲取得焦點時接收全域快捷鍵，並用置頂浮窗同步顯示倒數。
 
-**[⬇️ 下載 Windows 桌面版 v2.1.3（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.1.3/downloads/Artale-Arkarium-Desktop-Setup-2.1.3.exe)** · [📋 發行說明](../../releases/tag/v2.1.3) · [🌐 網頁版 HTML](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.1.3/index.html)
+**[⬇️ 下載 Windows 桌面版 v2.1.4（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.1.4/downloads/Artale-Arkarium-Desktop-Setup-2.1.4.exe)** · [📋 發行說明](../../releases/tag/v2.1.4) · [🌐 網頁版 HTML](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.1.4/index.html)
 
 ## 📦 安裝與啟動
 
-1. 下載並執行 `Artale-Arkarium-Desktop-Setup-2.1.3.exe`，依安裝精靈選擇資料夾。
+1. 下載並執行 `Artale-Arkarium-Desktop-Setup-2.1.4.exe`，依安裝精靈選擇資料夾。
 2. 在安裝完成頁保留「建立桌面捷徑」的勾選，即可從桌面開啟 **Artale Arkarium Desktop**。也可從開始功能表啟動。需要 Windows 10／11 與 .NET Framework 4.8 或更新版本。
 3. 確認畫面顯示全域快捷鍵已啟用，再切回遊戲。可以將計時器最小化，或點「浮動視窗」保留置頂的小視窗。主視窗和浮窗都可拖曳邊緣調整大小，也可拖曳右下角把手斜向縮放。
 
@@ -56,14 +56,14 @@ public void StartSkill(int index)
 
 ```powershell
 dotnet build desktop/Artale.Desktop.csproj -c Release
-makensis -WX -DVERSION=2.1.3 installer/desktop.nsi
+makensis -WX -DVERSION=2.1.4 installer/desktop.nsi
 ```
 
-安裝檔 `Artale-Arkarium-Desktop-Setup-2.1.3.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
+安裝檔 `Artale-Arkarium-Desktop-Setup-2.1.4.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
 
 ## 🌐 網頁版與畫面參考
 
-新版網頁計時器可將 [單一 HTML 檔](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.1.3/index.html) 另存後離線使用。網頁版快捷鍵需在計時器視窗取得焦點時使用。[網頁版原始碼](index.html)
+新版網頁計時器可將 [單一 HTML 檔](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.1.4/index.html) 另存後離線使用。網頁版快捷鍵需在計時器視窗取得焦點時使用。[網頁版原始碼](index.html)
 
 以下截圖來自網頁版，可參考六張招式卡片與精簡浮窗的配置。
 
