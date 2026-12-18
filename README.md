@@ -2,7 +2,7 @@
 
 在遊戲中看到阿卡伊農出招，**按一次對應鍵就開始倒數，下次出招再按同一鍵就從完整秒數重新倒數**。Windows 桌面版可在遊戲取得焦點時接收全域快捷鍵，並用置頂浮窗同步顯示倒數。
 
-**[⬇️ 下載 Windows 桌面版 v2.3.0（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.3.0/downloads/Artale-Arkarium-Desktop-Setup-2.3.0.exe)** · [📋 發行說明](../../releases/tag/v2.3.0) · [🌐 網頁版 HTML](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.3.0/index.html)
+**[⬇️ 下載 Windows 桌面版 v2.3.0（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.3.0/downloads/Artale-Arkarium-Desktop-Setup-2.3.0.exe)** · [📋 發行說明](../../releases/tag/v2.3.0)
 
 ## 🪟 置頂浮窗（Windows 桌面版）
 
@@ -54,15 +54,9 @@
 3. **切到遊戲**　桌面版可開啟置頂浮窗，再切回遊戲測試全域快捷鍵。如果遊戲需要使用單獨的 F 鍵，請切到 Ctrl＋Shift 模式。
 4. **提醒聽不到**　先按「試聽」，確認系統音量與中文語音設定。桌面版找不到可用的中文語音時會使用提示音。
 
-| 功能 | Windows 桌面版 | 網頁版 |
-| --- | --- | --- |
-| 操作範圍 | 可用全域或視窗內快捷鍵，也能自訂 | 計時器或浮窗取得焦點時按 F1–F6 |
-| 浮窗 | Windows 原生置頂視窗 | 支援文件子母畫面的瀏覽器可置頂，其餘使用一般彈出視窗 |
-| 語音 | Windows 的中文語音 | 瀏覽器的中文語音 |
-
 ## 💻 桌面版原始碼與打包
 
-桌面版使用 C# 和 WinForms。網頁版將 HTML、CSS、JavaScript 與圖示整合到單一檔案，可另存後離線開啟。
+桌面版使用 C# 和 WinForms。
 
 | 路徑 | 用途 |
 | --- | --- |
@@ -71,7 +65,6 @@
 | [desktop/OverlayLayout.cs](desktop/OverlayLayout.cs) | 浮窗三種版型與縮放尺寸 |
 | [desktop/TimerState.cs](desktop/TimerState.cs) | 招式秒數、剩餘時間與 10 秒提醒判定 |
 | [desktop/Hotkeys.cs](desktop/Hotkeys.cs) | 按鍵設定、組合鍵與重複檢查 |
-| [index.html](index.html) | 可獨立執行的網頁版 |
 | [assets/skills](assets/skills) | 依 F1 至 F6 編號的招式圖示 |
 | [installer/desktop.nsi](installer/desktop.nsi) | NSIS 安裝、桌面捷徑與解除安裝 |
 
@@ -103,15 +96,5 @@ makensis -WX -DVERSION=2.3.0 installer/desktop.nsi
 ```
 
 安裝檔 `Artale-Arkarium-Desktop-Setup-2.3.0.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
-
-## 🌐 網頁版與畫面參考
-
-新版網頁計時器可將 [單一 HTML 檔](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.3.0/index.html) 另存後離線使用。網頁版快捷鍵需在計時器視窗取得焦點時使用。[網頁版原始碼](index.html)
-
-下方為網頁版實際畫面。主畫面放大呈現圖示，浮窗以同一組招式圖示、按鍵和狀態顯示倒數。
-
-![阿卡伊農網頁計時器，含角色主視覺、Boss 階段與六張招式卡片](docs/timer.png)
-
-<img src="docs/floating-window.png" alt="網頁版浮動計時器顯示招式剩餘秒數" width="385">
 
 <sub>玩家製作的非官方工具。角色圖示由提供的阿卡伊農圖片改製。</sub>
