@@ -731,11 +731,7 @@ namespace Artale.Desktop
     {
         private readonly MainWindow main;
         private readonly TableLayoutPanel layout;
-        private readonly Control titleBar;
-        private readonly FlowLayoutPanel overview;
         private readonly Panel viewport;
-        private readonly Label dragHandle;
-        private readonly CaptionButton closeOverlay;
         private readonly TableLayoutPanel grid;
         private readonly FlowLayoutPanel tools = new FlowLayoutPanel
         {
@@ -773,19 +769,12 @@ namespace Artale.Desktop
 
             layout = new TableLayoutPanel
             {
-                Dock = DockStyle.Fill, Padding = new Padding(5), ColumnCount = 1, RowCount = 4,
+                Dock = DockStyle.Fill, Padding = new Padding(5), ColumnCount = 1, RowCount = 2,
                 GrowStyle = TableLayoutPanelGrowStyle.FixedSize
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            titleBar = TitleBar("阿卡伊農浮窗", false);
-            layout.Controls.Add(titleBar, 0, 0);
-            overview = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(6, 2, 6, 1) };
-            overview.Controls.Add(RunningSummary);
-            layout.Controls.Add(overview, 0, 1);
 
             // Bound the grid to the viewport even if a WinForms child reports a larger preferred width.
             viewport = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0), AutoScroll = false };
@@ -793,7 +782,7 @@ namespace Artale.Desktop
             viewport.Controls.Add(grid);
             viewport.ClientSizeChanged += (sender, args) => grid.Bounds = viewport.ClientRectangle;
             grid.SizeChanged += (sender, args) => SizeGridColumns();
-            layout.Controls.Add(viewport, 0, 2);
+            layout.Controls.Add(viewport, 0, 0);
             grid.Bounds = viewport.ClientRectangle;
 
             var layoutMenu = CreateMenu();
@@ -832,17 +821,16 @@ namespace Artale.Desktop
             actions.Disposed += (sender, args) => menu.Dispose();
             tools.FontChanged += (sender, args) => menu.Font = tools.Font;
             tools.Controls.Add(actions);
-            dragHandle = Theme.Label("⋮⋮", Theme.Muted);
+            var dragHandle = Theme.Label("⋮⋮", Theme.Muted);
             dragHandle.Cursor = Cursors.SizeAll;
             dragHandle.AccessibleName = "拖曳移動浮窗";
             dragHandle.Margin = new Padding(1, 5, 4, 3);
             dragHandle.MouseDown += DragWindow;
             hint.SetToolTip(dragHandle, "拖曳移動浮窗");
             tools.Controls.Add(dragHandle);
-            closeOverlay = new CaptionButton(true, Close) { Size = new Size(27, 27) };
-            tools.Controls.Add(closeOverlay);
+            tools.Controls.Add(new CaptionButton(true, Close) { Size = new Size(27, 27) });
             tools.MouseDown += DragWindow;
-            layout.Controls.Add(tools, 0, 3);
+            layout.Controls.Add(tools, 0, 1);
             Controls.Add(layout);
             ClientSizeChanged += (sender, args) => UpdateToolbarFont();
             ApplyArrangement(initial: true);
@@ -860,25 +848,17 @@ namespace Artale.Desktop
 
         private void ArrangeChrome(OverlayArrangement mode)
         {
-            bool header = OverlayLayout.ShowsHeader(mode);
             int toolsRow = OverlayLayout.ToolbarRow(mode);
-            int cardsRow = toolsRow == 2 ? 3 : 2;
+            int cardsRow = 1 - toolsRow;
             layout.SuspendLayout();
             try
             {
-                titleBar.Visible = header;
-                overview.Visible = header;
-                dragHandle.Visible = !header;
-                closeOverlay.Visible = !header;
-                layout.RowStyles[0].Height = header ? LogicalToDeviceUnits(42) : 0;
-                layout.RowStyles[1].SizeType = header ? SizeType.AutoSize : SizeType.Absolute;
-                layout.RowStyles[1].Height = 0;
                 layout.RowStyles[toolsRow].SizeType = SizeType.AutoSize;
                 layout.RowStyles[cardsRow].SizeType = SizeType.Percent;
                 layout.RowStyles[cardsRow].Height = 100;
                 layout.SetRow(tools, toolsRow);
                 layout.SetRow(viewport, cardsRow);
-                tools.Margin = toolsRow == 2 ? new Padding(4, 0, 4, 3) : new Padding(4, 3, 20, 0);
+                tools.Margin = toolsRow == 0 ? new Padding(4, 0, 4, 3) : new Padding(4, 3, 20, 0);
                 tools.Controls.SetChildIndex(transparency, mode == OverlayArrangement.Vertical ? 2 : 1);
             }
             finally { layout.ResumeLayout(true); }
@@ -926,8 +906,6 @@ namespace Artale.Desktop
             var previous = toolbarFont;
             toolbarFont = new Font(Font.FontFamily, Font.SizeInPoints * scale, Font.Style);
             tools.Font = toolbarFont;
-            titleBar.Font = toolbarFont;
-            overview.Font = toolbarFont;
             empty.Font = toolbarFont;
             transparency.Width = LogicalToDeviceUnits((int)Math.Round(120 * scale));
             transparency.Height = LogicalToDeviceUnits((int)Math.Round(30 * scale));

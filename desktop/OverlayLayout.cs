@@ -42,8 +42,7 @@ namespace Artale.Desktop
             return width / columns + (index < width % columns ? 1 : 0);
         }
 
-        public static bool ShowsHeader(OverlayArrangement arrangement) => arrangement == OverlayArrangement.Grid;
-        public static int ToolbarRow(OverlayArrangement arrangement) => arrangement == OverlayArrangement.Horizontal ? 2 : 3;
+        public static int ToolbarRow(OverlayArrangement arrangement) => arrangement == OverlayArrangement.Vertical ? 1 : 0;
 
         public static float ToolbarTextScale(Size size, Size preferred)
         {

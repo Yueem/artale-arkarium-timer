@@ -2,7 +2,7 @@
 
 在遊戲中看到阿卡伊農出招，**按一次對應鍵就開始倒數，下次出招再按同一鍵就從完整秒數重新倒數**。Windows 桌面版可在遊戲取得焦點時接收全域快捷鍵，並用置頂浮窗同步顯示倒數。
 
-**[⬇️ 下載 Windows 桌面版 v2.4.2（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.2/downloads/Artale-Arkarium-Desktop-Setup-2.4.2.exe)** · [📋 發行說明](../../releases/tag/v2.4.2)
+**[⬇️ 下載 Windows 桌面版 v2.4.3（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.3/downloads/Artale-Arkarium-Desktop-Setup-2.4.3.exe)** · [📋 發行說明](../../releases/tag/v2.4.3)
 
 ## 🪟 置頂浮窗（Windows 桌面版）
 
@@ -11,7 +11,7 @@
 3. 拖曳旁邊的滑桿調整不透明度。`100%` 為完全不透明，最低可調至 `30%`。滑桿內會顯示目前百分比。用 Tab 聚焦滑桿後，可用方向鍵調整。關閉浮窗時會儲存版型和不透明度。
 4. 拖曳四邊改變寬高，或拖曳任一角做斜向縮放。右下角也有專用把手。
 
-橫排把排版、透明度與「操作」移到卡片上方。橫排與豎排會隱藏浮窗標題和倒數數量，仍可用控制列的拖曳把手移動視窗，或點旁邊的關閉按鈕。豎排控制列仍在卡片下方。橫排保留原本視窗高度，省下的空間留給較大的招式圖示與秒數。拖曳調整浮窗大小時，招式名稱、秒數、快捷鍵和控制列文字會跟著縮放，並受卡片空間限制。
+橫排與雙欄的排版、透明度與「操作」都在卡片上方，豎排的控制列在卡片下方。三種版型都省略浮窗標題和倒數數量。使用控制列的拖曳把手移動浮窗，或點旁邊的關閉按鈕。橫排與雙欄沿用原本的視窗高度，讓招式卡片有更多空間。調整浮窗大小時，招式名稱、秒數、快捷鍵和控制列文字會隨之縮放。
 
 主視窗每張招式卡片右上角的眼睛可切換該招式是否顯示於浮窗。浮窗會自動補齊空格並記住選擇，隱藏的招式仍會計時、發出提醒，也可照常使用快捷鍵。可在主視窗重新開啟任何招式的眼睛。
 
@@ -19,7 +19,7 @@
 
 ## 📦 安裝與啟動
 
-1. 下載並執行 `Artale-Arkarium-Desktop-Setup-2.4.2.exe`，依安裝精靈選擇資料夾。
+1. 下載並執行 `Artale-Arkarium-Desktop-Setup-2.4.3.exe`，依安裝精靈選擇資料夾。
 2. 在安裝完成頁保留「建立桌面捷徑」的勾選，即可從桌面開啟 **Artale Arkarium Desktop**。也可從開始功能表啟動。需要 Windows 10／11 與 .NET Framework 4.8 或更新版本。
 3. 確認畫面顯示全域快捷鍵已啟用，再切回遊戲。可以將計時器最小化，或點「浮動視窗」保留置頂的小視窗。主視窗和浮窗都可拖曳邊緣調整大小，也可拖曳右下角把手斜向縮放。
 
@@ -106,9 +106,9 @@ private void ApplyOpacity() => Opacity = transparency.Value / 100.0;
 
 ```powershell
 dotnet build desktop/Artale.Desktop.csproj -c Release
-makensis -WX -DVERSION=2.4.2 installer/desktop.nsi
+makensis -WX -DVERSION=2.4.3 installer/desktop.nsi
 ```
 
-安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.2.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
+安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.3.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
 
 <sub>玩家製作的非官方工具。角色圖示由提供的阿卡伊農圖片改製。F5 與 F7 使用提供的原始圖示，外框外的灰底已清理為透明。</sub>
