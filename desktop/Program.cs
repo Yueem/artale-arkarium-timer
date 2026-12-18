@@ -39,7 +39,7 @@ namespace Artale.Desktop
         {
             Color.FromArgb(202, 174, 255), Color.FromArgb(144, 177, 255),
             Color.FromArgb(235, 163, 248), Color.FromArgb(132, 216, 255),
-            Color.FromArgb(201, 237, 137), Color.FromArgb(255, 163, 139)
+            Color.FromArgb(160, 223, 250), Color.FromArgb(255, 163, 139), Color.FromArgb(255, 218, 130)
         };
 
         public static GraphicsPath Rounded(Rectangle bounds, int radius)
@@ -190,7 +190,7 @@ namespace Artale.Desktop
             {
                 bool stopped = !skill.Running && !skill.IsIdle && !due;
                 string description = stopped ? (layout.Narrow ? "停" : "已停止") : "";
-                DrawSkillHeading(g, layout.Title, displayedName, nameFont, description, detailFont,
+                DrawSkillHeading(g, title, displayedName, nameFont, description, detailFont,
                     statusColor, LogicalToDeviceUnits(layout.Narrow ? 2 : 5));
             }
             else
@@ -475,7 +475,6 @@ namespace Artale.Desktop
         protected readonly SkillCard[] Cards;
         private readonly Control[] cardTiles;
         private readonly EyeButton[] overlayEyes;
-        protected readonly Label Phase = Theme.Label("", Theme.Accent);
         protected readonly Label RunningSummary = Theme.Label("", Theme.Muted);
         private readonly Icon windowIcon = Theme.LoadIcon();
 
@@ -679,9 +678,6 @@ namespace Artale.Desktop
             }
             switch (key)
             {
-                case Keys.F7:
-                    if ((message.LParam.ToInt64() & (1L << 30)) == 0) Controller.TogglePhase();
-                    return true;
                 case Keys.F12: Controller.Reset(); return true;
                 case Keys.Pause: Controller.Stop(); return true;
                 default: return base.ProcessCmdKey(ref message, key);
@@ -690,7 +686,6 @@ namespace Artale.Desktop
 
         public void RefreshTimers(long now = 0)
         {
-            if (Phase.Text != State.Phase) Phase.Text = State.Phase;
             string summary = $"{State.RunningCount}/{Cards.Length} 倒數中";
             if (RunningSummary.Text != summary) RunningSummary.Text = summary;
             for (int i = 0; i < Cards.Length; i++)
@@ -720,7 +715,7 @@ namespace Artale.Desktop
             Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Theme.Muted,
             Text = "請在主視窗用眼睛按鈕選擇浮窗招式。"
         };
-        private static readonly string[] ArrangementNames = { "2×3", "橫排", "豎排" };
+        private static readonly string[] ArrangementNames = { "雙欄", "橫排", "豎排" };
         private readonly OverlayOpacitySlider transparency = new OverlayOpacitySlider();
         private OverlayArrangement arrangement;
 
@@ -754,7 +749,6 @@ namespace Artale.Desktop
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.Controls.Add(TitleBar("阿卡伊農浮窗", false), 0, 0);
             var overview = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(6, 2, 6, 1) };
-            overview.Controls.Add(Phase);
             overview.Controls.Add(RunningSummary);
             layout.Controls.Add(overview, 0, 1);
 
@@ -792,10 +786,9 @@ namespace Artale.Desktop
             tools.Controls.Add(transparency);
             var hint = new ToolTip();
             hint.SetToolTip(transparency, "浮窗不透明度（30%–100%）");
-            hint.SetToolTip(layoutButton, "切換橫排、豎排或 2×3");
+            hint.SetToolTip(layoutButton, "切換橫排、豎排或雙欄");
             tools.Disposed += (sender, args) => { hint.Dispose(); layoutMenu.Dispose(); };
             var menu = CreateMenu();
-            menu.Items.Add("切換階段（F7）", null, (sender, args) => main.TogglePhase());
             menu.Items.Add("全部重置（F12）", null, (sender, args) => main.Reset());
             menu.Items.Add("停止（Pause）", null, (sender, args) => main.Stop());
             Button actions = null;
@@ -906,10 +899,12 @@ namespace Artale.Desktop
         private readonly Label notice = Theme.Label("", Theme.Muted);
         private readonly Label hotkeyStatus = Theme.Label("", Theme.Muted);
         private readonly CheckBox voice = new CheckBox { Text = "語音提醒", Checked = true, AutoSize = true, Margin = new Padding(0, 6, 14, 4) };
-        private readonly bool[] registered = new bool[6];
+        private const string OverlayMaskKey = "OverlaySkillMaskV2";
+        private readonly bool[] registered = new bool[TimerState.SkillCount];
         private Keys[] bindings = ReadBindings();
-        public int OverlaySkillMask { get; private set; } = ReadIntSetting("OverlaySkillMask",
-            OverlayLayout.AllSkillsMask, 0, OverlayLayout.AllSkillsMask);
+        public int OverlaySkillMask { get; private set; } = ReadIntSetting(OverlayMaskKey,
+            OverlayLayout.IncludeNewSkills(ReadIntSetting("OverlaySkillMask", OverlayLayout.LegacySkillsMask, 0, OverlayLayout.LegacySkillsMask)),
+            0, OverlayLayout.AllSkillsMask);
         private string[] shortcutLabels;
         private OverlayWindow overlay;
         private SpeechSynthesizer synthesizer;
@@ -936,8 +931,6 @@ namespace Artale.Desktop
             layout.Controls.Add(CreateHero(), 0, 1);
 
             var controls = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(4, 10, 0, 4) };
-            controls.Controls.Add(Phase);
-            controls.Controls.Add(Theme.Button("F7 切換階段", TogglePhase));
             controls.Controls.Add(Theme.Button("浮動視窗", ShowOverlay));
             controls.Controls.Add(Theme.Button("全部重置", Reset));
             layout.Controls.Add(controls, 0, 2);
@@ -946,7 +939,7 @@ namespace Artale.Desktop
             heading.Controls.Add(skillHeading);
             heading.Controls.Add(RunningSummary);
             layout.Controls.Add(heading, 0, 3);
-            layout.Controls.Add(CardGrid(3), 0, 4);
+            layout.Controls.Add(CardGrid(4), 0, 4);
 
             var options = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(4, 7, 4, 0) };
             UpdateShortcutLabels();
@@ -1026,8 +1019,6 @@ namespace Artale.Desktop
             RefreshBoth();
         }
 
-        public void TogglePhase() { State.TogglePhase(); RefreshBoth(); }
-
         public void Reset()
         {
             foreach (var skill in State.Skills) skill.Reset();
@@ -1049,8 +1040,15 @@ namespace Artale.Desktop
         {
             var alerts = State.Advance(clock.ElapsedMilliseconds);
             if (voice.Checked && alerts.Length > 0)
-                Speak(string.Join("。", alerts.Select(alert => alert.Kind == SkillAlert.Appearance
-                    ? alert.Skill.AppearanceSpeech : alert.Skill.WarningSpeech)));
+                Speak(string.Join("。", alerts.Select(alert =>
+                {
+                    switch (alert.Kind)
+                    {
+                        case SkillAlert.Completed: return alert.Skill.CompletionSpeech;
+                        case SkillAlert.Appearance: return alert.Skill.AppearanceSpeech;
+                        default: return alert.Skill.WarningSpeech;
+                    }
+                })));
             RefreshBoth();
         }
 
@@ -1098,7 +1096,7 @@ namespace Artale.Desktop
         public void ToggleOverlaySkill(int index)
         {
             OverlaySkillMask ^= 1 << index;
-            SaveSetting("OverlaySkillMask", OverlaySkillMask);
+            SaveSetting(OverlayMaskKey, OverlaySkillMask);
             overlay?.RefreshVisibleSkills();
             RefreshBoth();
         }
@@ -1131,17 +1129,7 @@ namespace Artale.Desktop
             {
                 using (var key = Registry.CurrentUser.OpenSubKey(SettingsPath))
                 {
-                    if (key?.GetValue("SkillKeys") is string[] stored && stored.Length == 6)
-                    {
-                        var result = new Keys[stored.Length];
-                        for (int i = 0; i < result.Length; i++)
-                        {
-                            if (!int.TryParse(stored[i], out int value) || !Hotkeys.IsSupported((Keys)value))
-                                return Hotkeys.Defaults();
-                            result[i] = (Keys)value;
-                        }
-                        if (!Hotkeys.HasConflict(result)) return result;
-                    }
+                    return Hotkeys.RestoreBindings(key?.GetValue("SkillKeys") as string[]);
                 }
             }
             catch (UnauthorizedAccessException) {}

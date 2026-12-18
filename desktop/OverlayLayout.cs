@@ -13,12 +13,16 @@ namespace Artale.Desktop
 
     internal static class OverlayLayout
     {
-        public const int AllSkillsMask = (1 << 6) - 1;
+        public const int LegacySkillsMask = (1 << TimerState.BossSkillCount) - 1;
+        public const int AllSkillsMask = (1 << TimerState.SkillCount) - 1;
+
+        public static int IncludeNewSkills(int legacyMask) =>
+            (legacyMask & LegacySkillsMask) | (AllSkillsMask & ~LegacySkillsMask);
 
         public static bool IsVisible(int mask, int index) => (mask & (1 << index)) != 0;
 
         public static int[] VisibleIndices(int mask) =>
-            Enumerable.Range(0, 6).Where(index => IsVisible(mask, index)).ToArray();
+            Enumerable.Range(0, TimerState.SkillCount).Where(index => IsVisible(mask, index)).ToArray();
 
         public static int Columns(OverlayArrangement arrangement, int count)
         {

@@ -7,19 +7,34 @@ namespace Artale.Desktop
 {
     internal static class Hotkeys
     {
-        public static Keys[] Defaults() => Enumerable.Range(0, 6).Select(index => Keys.F1 + index).ToArray();
+        public static Keys[] Defaults() => Enumerable.Range(0, TimerState.SkillCount).Select(index => Keys.F1 + index).ToArray();
 
         public static bool IsSupported(Keys binding)
         {
             Keys key = binding & Keys.KeyCode;
             if ((binding & ~(Keys.KeyCode | Keys.Control | Keys.Shift | Keys.Alt)) != 0) return false;
-            if (key == Keys.F12 || binding == Keys.F7 || binding == (Keys.Alt | Keys.F4)) return false;
+            if (key == Keys.F12 || binding == (Keys.Alt | Keys.F4)) return false;
 
             return (key >= Keys.A && key <= Keys.Z) || (key >= Keys.D0 && key <= Keys.D9) ||
                 (key >= Keys.NumPad0 && key <= Keys.NumPad9) || (key >= Keys.F1 && key <= Keys.F24);
         }
 
         public static bool HasConflict(Keys[] bindings) => bindings.Distinct().Count() != bindings.Length;
+
+        public static Keys[] RestoreBindings(string[] stored)
+        {
+            var defaults = Defaults();
+            if (stored == null || (stored.Length != TimerState.BossSkillCount && stored.Length != defaults.Length))
+                return defaults;
+            var bindings = (Keys[])defaults.Clone();
+            for (int i = 0; i < stored.Length; i++)
+            {
+                if (!int.TryParse(stored[i], out int value) || !IsSupported((Keys)value))
+                    return defaults;
+                bindings[i] = (Keys)value;
+            }
+            return HasConflict(bindings) ? defaults : bindings;
+        }
 
         public static uint WindowsModifiers(Keys binding)
         {
@@ -59,13 +74,13 @@ namespace Artale.Desktop
             MaximizeBox = false;
             MinimizeBox = false;
             ShowInTaskbar = false;
-            ClientSize = new Size(470, 435);
+            ClientSize = new Size(470, 475);
             AutoScaleMode = AutoScaleMode.Dpi;
             BackColor = Theme.Background;
             ForeColor = Theme.Text;
             Font = new Font("Microsoft JhengHei UI", 10);
 
-            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(17), ColumnCount = 2, RowCount = 9 };
+            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(17), ColumnCount = 2, RowCount = skills.Length + 3 };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
@@ -88,7 +103,7 @@ namespace Artale.Desktop
             }).ToArray();
 
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 47));
-            layout.Controls.Add(feedback, 0, 7);
+            layout.Controls.Add(feedback, 0, skills.Length + 1);
             layout.SetColumnSpan(feedback, 2);
 
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
@@ -115,7 +130,7 @@ namespace Artale.Desktop
                 feedback.Text = "";
                 ShowBindings();
             }));
-            layout.Controls.Add(actions, 0, 8);
+            layout.Controls.Add(actions, 0, skills.Length + 2);
             layout.SetColumnSpan(actions, 2);
             Controls.Add(layout);
             ShowBindings();
