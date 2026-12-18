@@ -58,9 +58,20 @@ namespace Artale.Desktop
             Track = new Rectangle(inset, trackTop, contentWidth, Scale(4));
             int valueTop = Title.Bottom + gap;
             int valueHeight = Math.Max(0, trackTop - gap - valueTop);
+            if (vertical)
+            {
+                int keyWidth = Math.Min(Scale(62), contentWidth / 2);
+                int keyHeight = Math.Min(Scale(22), valueHeight);
+                Shortcut = new Rectangle(inset, valueTop + (valueHeight - keyHeight) / 2, keyWidth, keyHeight);
+                int numberX = Math.Min(Shortcut.Right + gap, inset + contentWidth);
+                Number = new Rectangle(numberX, valueTop, inset + contentWidth - numberX, valueHeight);
+                Status = Rectangle.Empty;
+                return;
+            }
+
             int numberLeft = sideArtwork ? Title.Left : inset;
             int valueWidth = inset + contentWidth - numberLeft;
-            int numberWidth = Math.Min(Scale(vertical ? 48 : compact ? 58 : 82), valueWidth / 2);
+            int numberWidth = Math.Min(Scale(compact ? 58 : 82), valueWidth / 2);
             Number = new Rectangle(numberLeft, valueTop, numberWidth, valueHeight);
 
             int detailLeft = Math.Min(Number.Right + gap, inset + contentWidth);
@@ -79,7 +90,8 @@ namespace Artale.Desktop
                 return (bounds, Rectangle.Empty);
 
             int usableWidth = bounds.Width - gap;
-            int statusWidth = Math.Min(descriptionWidth, usableWidth * 2 / 5);
+            int totalWidth = nameWidth + descriptionWidth;
+            int statusWidth = totalWidth > usableWidth ? usableWidth * descriptionWidth / totalWidth : descriptionWidth;
             int displayedNameWidth = Math.Min(nameWidth, usableWidth - statusWidth);
             var name = new Rectangle(bounds.Left, bounds.Top, displayedNameWidth, bounds.Height);
             var description = new Rectangle(name.Right + gap, bounds.Top, statusWidth, bounds.Height);

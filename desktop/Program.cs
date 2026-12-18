@@ -185,30 +185,18 @@ namespace Artale.Desktop
             if (compact && !skill.IsIdle)
             {
                 string description = imminent ? "快出招" : due ? "待出招" : skill.Running ? "倒數中" : "已停止";
-                int nameWidth = TextRenderer.MeasureText(g, displayedName, nameFont, Size.Empty, CardText).Width;
-                int descriptionWidth = TextRenderer.MeasureText(g, description, detailFont, Size.Empty, CardText).Width;
-                int headingGap = LogicalToDeviceUnits(5);
-                if (nameWidth + headingGap + descriptionWidth > layout.Title.Width)
-                {
-                    description = imminent ? "將至" : due ? "待放" : skill.Running ? "倒數" : "停止";
-                    descriptionWidth = TextRenderer.MeasureText(g, description, detailFont, Size.Empty, CardText).Width;
-                }
-                if (layout.Narrow)
-                {
-                    headingGap = LogicalToDeviceUnits(2);
-                    description = imminent ? "近" : due ? "待" : skill.Running ? "計" : "停";
-                    descriptionWidth = TextRenderer.MeasureText(g, description, detailFont, Size.Empty, CardText).Width;
-                }
-                var heading = CardLayout.SplitHeading(layout.Title, nameWidth, descriptionWidth, headingGap);
-                TextRenderer.DrawText(g, displayedName, nameFont, heading.Name, Theme.Text, CardText);
-                TextRenderer.DrawText(g, description, detailFont, heading.Description, statusColor, CardText);
+                if (layout.Narrow) description = imminent ? "近" : due ? "待" : skill.Running ? "計" : "停";
+                DrawSkillHeading(g, layout.Title, displayedName, nameFont, description, detailFont,
+                    statusColor, LogicalToDeviceUnits(layout.Narrow ? 2 : 5));
             }
             else
             {
                 TextRenderer.DrawText(g, displayedName, nameFont, title, Theme.Text, CardText);
             }
 
-            float secondsSize = DrawRemaining(g, layout.Number, imminent ? accent : Theme.Text, layout.Stacked);
+            var alignment = layout.Stacked ? TextFormatFlags.HorizontalCenter :
+                compact && Arrangement == OverlayArrangement.Vertical ? TextFormatFlags.Right : TextFormatFlags.Left;
+            float secondsSize = DrawRemaining(g, layout.Number, imminent ? accent : Theme.Text, alignment);
             if (layout.Shortcut.Width > 0 && layout.Shortcut.Height > 0)
             {
                 if (compact && Arrangement == OverlayArrangement.Horizontal && secondsSize > 0)
@@ -236,6 +224,35 @@ namespace Artale.Desktop
                 using (var path = Theme.Rounded(track, 2))
                 using (var brush = new SolidBrush(accent))
                     g.FillPath(brush, path);
+            }
+        }
+
+        private static void DrawSkillHeading(Graphics graphics, Rectangle bounds, string name, Font nameFont,
+            string description, Font descriptionFont, Color statusColor, int gap)
+        {
+            if (bounds.Width <= gap || bounds.Height <= 0) return;
+            const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter |
+                TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
+            var unlimited = new Size(int.MaxValue, int.MaxValue);
+            int Measure(string text, Font font) => TextRenderer.MeasureText(graphics, text, font, unlimited, flags).Width + 2;
+
+            int nameWidth = Measure(name, nameFont);
+            int descriptionWidth = Measure(description, descriptionFont);
+            if (nameWidth + gap + descriptionWidth <= bounds.Width)
+            {
+                var heading = CardLayout.SplitHeading(bounds, nameWidth, descriptionWidth, gap);
+                TextRenderer.DrawText(graphics, name, nameFont, heading.Name, Theme.Text, flags);
+                TextRenderer.DrawText(graphics, description, descriptionFont, heading.Description, statusColor, flags);
+                return;
+            }
+
+            float scale = (bounds.Width - gap) / (float)(nameWidth + descriptionWidth);
+            using (var fittedName = new Font(nameFont.FontFamily, Math.Max(1, nameFont.SizeInPoints * scale * .94f), nameFont.Style))
+            using (var fittedStatus = new Font(descriptionFont.FontFamily, Math.Max(1, descriptionFont.SizeInPoints * scale * .94f), descriptionFont.Style))
+            {
+                var heading = CardLayout.SplitHeading(bounds, Measure(name, fittedName), Measure(description, fittedStatus), gap);
+                TextRenderer.DrawText(graphics, name, fittedName, heading.Name, Theme.Text, flags);
+                TextRenderer.DrawText(graphics, description, fittedStatus, heading.Description, statusColor, flags);
             }
         }
 
@@ -269,12 +286,12 @@ namespace Artale.Desktop
                 TextRenderer.DrawText(graphics, shortcut, fitted, bounds, color, flags);
         }
 
-        private float DrawRemaining(Graphics graphics, Rectangle bounds, Color color, bool centered)
+        private float DrawRemaining(Graphics graphics, Rectangle bounds, Color color, TextFormatFlags alignment)
         {
             if (bounds.Width < 1 || bounds.Height < 1) return 0;
             var flags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter |
                 TextFormatFlags.NoPrefix | TextFormatFlags.PreserveGraphicsClipping;
-            if (centered) flags |= TextFormatFlags.HorizontalCenter;
+            flags |= alignment;
             var unconstrained = new Size(int.MaxValue, int.MaxValue);
             string remaining = skill.Remaining.ToString();
             // Use the same font throughout the countdown, including as it drops below 100 and 10.

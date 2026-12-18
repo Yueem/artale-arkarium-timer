@@ -44,7 +44,7 @@ namespace Artale.Desktop
             int rows = Rows(columns, count);
             int width = arrangement == OverlayArrangement.Horizontal ? Math.Max(310, columns * 78 + 22) : columns == 1 ? 310 : 400;
             int height = arrangement == OverlayArrangement.Horizontal ? 208 :
-                arrangement == OverlayArrangement.Vertical ? 142 + rows * 71 : 107 + rows * 77;
+                arrangement == OverlayArrangement.Vertical ? 142 + rows * 77 : 107 + rows * 77;
             return new Size(width, height);
         }
 
@@ -52,7 +52,7 @@ namespace Artale.Desktop
         {
             int columns = Columns(arrangement, count);
             int rows = Rows(columns, count);
-            int cardHeight = arrangement == OverlayArrangement.Horizontal ? 96 : arrangement == OverlayArrangement.Vertical ? 67 : 74;
+            int cardHeight = arrangement == OverlayArrangement.Horizontal ? 96 : arrangement == OverlayArrangement.Vertical ? 76 : 74;
             int cardWidth = arrangement == OverlayArrangement.Horizontal ? 75 : 154;
             // The vertical toolbar and overview can both wrap at the narrowest width.
             int minimumWidth = arrangement == OverlayArrangement.Vertical ? 210 : 310;
