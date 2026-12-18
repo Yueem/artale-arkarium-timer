@@ -39,7 +39,7 @@ namespace Artale.Desktop
         {
             Color.FromArgb(202, 174, 255), Color.FromArgb(144, 177, 255),
             Color.FromArgb(235, 163, 248), Color.FromArgb(132, 216, 255),
-            Color.FromArgb(245, 208, 134), Color.FromArgb(255, 163, 139)
+            Color.FromArgb(201, 237, 137), Color.FromArgb(255, 163, 139)
         };
 
         public static GraphicsPath Rounded(Rectangle bounds, int radius)

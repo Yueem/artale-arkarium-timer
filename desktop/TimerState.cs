@@ -54,7 +54,7 @@ namespace Artale.Desktop
         public readonly Skill[] Skills =
         {
             new Skill("魅惑", 90), new Skill("閃電", 30), new Skill("白蛇", 150),
-            new Skill("反盾停手", 110), new Skill("聖盾施放（活屍）", 120), new Skill("小怪", 180)
+            new Skill("反盾停手", 110), new Skill("活屍（聖盾釋放）", 120), new Skill("異界的祭祀", 180)
         };
 
         public bool SecondPhase { get; private set; }
