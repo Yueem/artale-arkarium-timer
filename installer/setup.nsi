@@ -2,10 +2,11 @@ Unicode true
 !include "MUI2.nsh"
 
 !ifndef VERSION
-  !define VERSION "1.0.0"
+  !define VERSION "1.0.1"
 !endif
 !define APP "Artale Arkarium Timer"
 !define HTML "Artale-Arkarium-Timer.html"
+!define ICON "Artale-Arkarium-Timer.ico"
 !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ArtaleArkariumTimer"
 
 Name "${APP}"
@@ -16,6 +17,7 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 VIProductVersion "${VERSION}.0"
 
+!define MUI_ICON "../assets/arkarium-icon.ico"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION OpenTimer
@@ -57,9 +59,11 @@ Section "Install"
   SetShellVarContext current
   SetOutPath "$INSTDIR"
   File "/oname=${HTML}" "../index.html"
+  File "/oname=${ICON}" "../assets/arkarium-icon.ico"
   WriteUninstaller "$INSTDIR\Uninstall-Artale-Arkarium-Timer.exe"
-  CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${HTML}"
+  CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${HTML}" "" "$INSTDIR\${ICON}"
   WriteRegStr HKCU "${REGKEY}" "DisplayName" "${APP}"
+  WriteRegStr HKCU "${REGKEY}" "DisplayIcon" "$INSTDIR\${ICON}"
   WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${REGKEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${REGKEY}" "UninstallString" '$\"$INSTDIR\Uninstall-Artale-Arkarium-Timer.exe$\"'
@@ -75,6 +79,7 @@ Section "Uninstall"
   SetShellVarContext current
   Delete "$SMPROGRAMS\${APP}.lnk"
   Delete "$INSTDIR\${HTML}"
+  Delete "$INSTDIR\${ICON}"
   Delete "$INSTDIR\Uninstall-Artale-Arkarium-Timer.exe"
   RMDir "$INSTDIR"
   DeleteRegKey HKCU "${REGKEY}"
