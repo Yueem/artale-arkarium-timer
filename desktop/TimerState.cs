@@ -57,6 +57,8 @@ namespace Artale.Desktop
             new Skill("反盾停手", 110), new Skill("活屍（聖盾釋放）", 120), new Skill("異界的祭祀", 180)
         };
 
+        public int RunningCount => Skills.Count(skill => skill.Running);
+
         public bool SecondPhase { get; private set; }
         public string Phase => SecondPhase ? "第二階段 · HP ≤ 50%" : "第一階段 · HP > 50%";
         public void TogglePhase() => SecondPhase = !SecondPhase;

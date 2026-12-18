@@ -143,13 +143,16 @@ namespace Artale.Desktop
             int width = ClientSize.Width, height = ClientSize.Height;
             if (width < 40 || height < 45) return;
             bool imminent = skill.Running && skill.Remaining <= 10;
-            Color accent = imminent ? Theme.Accent : Theme.SkillColors[index];
+            bool due = skill.Remaining == 0;
+            Color tone = Theme.SkillColors[index];
+            Color accent = imminent || due ? Theme.Accent : tone;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Theme.Background);
             var bounds = new Rectangle(1, 1, width - 3, height - 3);
             using (var outline = Theme.Rounded(bounds, compact ? 10 : 13))
-            using (var fill = new LinearGradientBrush(bounds, Color.FromArgb(48, 36, 49), Theme.Panel, 32f))
-            using (var border = new Pen(Focused || skill.Running ? accent : Color.FromArgb(79, 58, 77)))
+            using (var fill = new LinearGradientBrush(bounds, imminent ? Color.FromArgb(86, 44, 38) : Color.FromArgb(47, 36, 51),
+                Theme.Background, 32f))
+            using (var border = new Pen(Focused || skill.Running || due ? accent : Color.FromArgb(79, 58, 77)))
             {
                 g.FillPath(fill, outline);
                 g.DrawPath(border, outline);
@@ -159,8 +162,12 @@ namespace Artale.Desktop
             if (layout.Symbol.Width > 0)
             {
                 using (var path = Theme.Rounded(layout.Symbol, 7))
-                using (var brush = new SolidBrush(Color.FromArgb(42, accent)))
+                using (var brush = new SolidBrush(Color.FromArgb(37, tone)))
+                using (var stroke = new Pen(Color.FromArgb(95, tone)))
+                {
                     g.FillPath(brush, path);
+                    g.DrawPath(stroke, path);
+                }
                 g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                 g.DrawImage(skillIcon, layout.Symbol);
             }
@@ -184,8 +191,12 @@ namespace Artale.Desktop
                 return size.Width <= layout.Number.Width && size.Height <= layout.Number.Height;
             }) ?? numberFonts[numberFonts.Length - 1];
             TextRenderer.DrawText(g, remaining, numberFont, layout.Number, imminent ? accent : Theme.Text, CardText);
-            TextRenderer.DrawText(g, skill.Status, Font, layout.Status,
-                imminent ? accent : Theme.Muted, CardText | TextFormatFlags.Right);
+            Color statusColor = skill.Running || due ? accent : Theme.Muted;
+            string status = skill.Status;
+            if (due && TextRenderer.MeasureText(g, status, Font, Size.Empty, TextFormatFlags.NoPadding).Width > layout.Status.Width)
+                status = "等待出招";
+            TextRenderer.DrawText(g, status, Font, layout.Status,
+                statusColor, CardText | TextFormatFlags.Right);
             var track = layout.Track;
             using (var path = Theme.Rounded(track, 2))
             using (var brush = new SolidBrush(Color.FromArgb(73, 56, 75)))
@@ -286,6 +297,7 @@ namespace Artale.Desktop
         private readonly MainWindow main;
         protected readonly SkillCard[] Cards;
         protected readonly Label Phase = Theme.Label("", Theme.Accent);
+        protected readonly Label RunningSummary = Theme.Label("", Theme.Muted);
         private readonly Icon windowIcon = Theme.LoadIcon();
 
         [DllImport("user32.dll")]
@@ -468,6 +480,8 @@ namespace Artale.Desktop
         public void RefreshTimers()
         {
             if (Phase.Text != State.Phase) Phase.Text = State.Phase;
+            string summary = $"{State.RunningCount}/{Cards.Length} 倒數中";
+            if (RunningSummary.Text != summary) RunningSummary.Text = summary;
             for (int i = 0; i < Cards.Length; i++) Cards[i].RefreshState(Controller.ShortcutLabel(i));
         }
 
@@ -499,8 +513,10 @@ namespace Artale.Desktop
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.Controls.Add(TitleBar("阿卡伊農 · 置頂浮窗", false), 0, 0);
-            Phase.Margin = new Padding(7, 6, 0, 5);
-            layout.Controls.Add(Phase, 0, 1);
+            var overview = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(6, 2, 6, 1) };
+            overview.Controls.Add(Phase);
+            overview.Controls.Add(RunningSummary);
+            layout.Controls.Add(overview, 0, 1);
             layout.Controls.Add(CardGrid(2), 0, 2);
             var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = true };
             buttons.Controls.Add(Theme.Button("F7 階段", main.TogglePhase));
@@ -567,9 +583,11 @@ namespace Artale.Desktop
             controls.Controls.Add(Theme.Button("浮動視窗", ShowOverlay));
             controls.Controls.Add(Theme.Button("全部重置", Reset));
             layout.Controls.Add(controls, 0, 2);
+            var heading = new FlowLayoutPanel { Dock = DockStyle.Fill, Margin = new Padding(7, 0, 7, 0) };
             var skillHeading = Theme.Label("招式倒數", Theme.Text);
-            skillHeading.Margin = new Padding(7, 3, 0, 0);
-            layout.Controls.Add(skillHeading, 0, 3);
+            heading.Controls.Add(skillHeading);
+            heading.Controls.Add(RunningSummary);
+            layout.Controls.Add(heading, 0, 3);
             layout.Controls.Add(CardGrid(3), 0, 4);
 
             var options = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(4, 7, 4, 0) };

@@ -19,16 +19,21 @@ namespace Artale.Desktop
             int gap = Scale(5);
             int contentWidth = Math.Max(0, size.Width - 2 * inset);
             int titleHeight = Math.Min(Scale(compact ? 22 : 29), Math.Max(0, size.Height / 3));
-            int iconWidth = contentWidth >= titleHeight + gap + Scale(65) ? titleHeight + gap : 0;
-            Symbol = new Rectangle(inset, inset, iconWidth == 0 ? 0 : titleHeight, titleHeight);
+            int trackTop = Math.Max(inset + titleHeight + gap, size.Height - Scale(8));
+            bool sideArtwork = size.Height >= Scale(82) && contentWidth >= Scale(compact ? 148 : 172);
+            int iconSize = sideArtwork ? Scale(compact ? 38 : 54) : titleHeight;
+            if (contentWidth < iconSize + gap + Scale(65)) iconSize = 0;
+            int iconWidth = iconSize == 0 ? 0 : iconSize + gap;
+            int artworkTop = sideArtwork ? Math.Max(inset, (inset + trackTop - iconSize) / 2) : inset;
+            Symbol = new Rectangle(inset, artworkTop, iconSize, iconSize);
             Title = new Rectangle(inset + iconWidth, inset, contentWidth - iconWidth, titleHeight);
-
-            int trackTop = Math.Max(Title.Bottom + gap, size.Height - Scale(8));
             Track = new Rectangle(inset, trackTop, contentWidth, Scale(4));
             int valueTop = Title.Bottom + gap;
             int valueHeight = Math.Max(0, trackTop - gap - valueTop);
-            int numberWidth = Math.Min(Scale(compact ? 58 : 82), contentWidth * 2 / 5);
-            Number = new Rectangle(inset, valueTop, numberWidth, valueHeight);
+            int numberLeft = sideArtwork ? Title.Left : inset;
+            int valueWidth = inset + contentWidth - numberLeft;
+            int numberWidth = Math.Min(Scale(compact ? 58 : 82), valueWidth / 2);
+            Number = new Rectangle(numberLeft, valueTop, numberWidth, valueHeight);
 
             int detailLeft = Math.Min(Number.Right + gap, inset + contentWidth);
             int detailWidth = inset + contentWidth - detailLeft;

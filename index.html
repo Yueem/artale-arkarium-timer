@@ -55,19 +55,26 @@ kbd{display:inline-grid;place-items:center;min-height:23px;min-width:30px;paddin
 .section-tools .icon{width:15px;height:15px}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .skill{--tone:#b39bff;--rgb:179,155,255;position:relative;overflow:hidden;text-align:left;width:100%;min-width:0;min-height:141px;padding:14px 15px 13px;border:1px solid var(--border);border-radius:11px;background:radial-gradient(ellipse at 0 0,rgba(var(--rgb),.095),transparent 74%),var(--panel);transition:border-color .16s,background-color .16s}
+.skill{display:grid;grid-template-columns:58px minmax(0,1fr);grid-template-rows:1fr 4px;align-items:center;column-gap:13px;row-gap:11px}
+.skill>.track{grid-column:1/-1}
+.card-info{min-width:0}
 .skill:hover{border-color:var(--tone);background-color:#2a2230}
 .skill.is-running{border-color:rgba(var(--rgb),.5)}
-.skill.is-warning,.skill.is-due{border-color:#e9905f}
+.skill.is-warning{border-color:#f0a679;background:radial-gradient(ellipse at 12% 0,#63352e,transparent 83%),#291e24}
+.skill.is-due{border-color:#a4644b}
+.running-summary{font:650 12px/1.2 system-ui,sans-serif;color:#ebbbab;background:#3d262a;border:1px solid #62413f;border-radius:99px;padding:5px 8px;white-space:nowrap}
 .card-top{display:flex;align-items:center;gap:10px}
-.spell{width:38px;height:38px;display:grid;place-items:center;flex:none;border-radius:9px;border:1px solid rgba(var(--rgb),.29);background:rgba(var(--rgb),.11);color:var(--tone)}
+.spell{width:58px;height:58px;display:grid;place-items:center;flex:none;border-radius:9px;border:1px solid rgba(var(--rgb),.29);background:rgba(var(--rgb),.11);color:var(--tone)}
 .spell img{display:block;width:100%;height:100%;object-fit:contain;border-radius:inherit}
 .name{font-size:15px;font-weight:750;line-height:1.32}
 .alias{display:block;color:var(--muted);font-size:11px;margin-top:2px;font-weight:500}
-.card-top kbd{margin-left:auto}
-.card-bottom{display:flex;align-items:baseline;justify-content:space-between;gap:5px;margin:8px 0}
+.card-top kbd{margin-left:auto;flex:none}.card-top .name{min-width:0}
+.card-bottom{display:flex;align-items:baseline;justify-content:space-between;gap:5px;margin:7px 0 0}
 .readout{display:flex;align-items:baseline;gap:4px}
 .seconds{font:690 36px/1.05 ui-monospace,"Cascadia Code",monospace;font-variant-numeric:tabular-nums;letter-spacing:-.07em}
 .unit,.status{font-size:11px;color:var(--muted)}
+.status{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.status::before{content:"";height:5px;width:5px;flex:none;border-radius:99px;background:currentColor}
 .is-running .status{color:var(--tone)}
 .is-warning .seconds,.is-warning .status,.is-due .seconds,.is-due .status{color:#ffb084}
 .track{height:4px;border-radius:8px;background:#362d3a;overflow:hidden}
@@ -81,21 +88,33 @@ kbd{display:inline-grid;place-items:center;min-height:23px;min-width:30px;paddin
 .notice{margin-top:10px;color:var(--muted);font-size:12px;min-height:1.5em}
 footer{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--border);padding:13px 0 19px;color:#ac9cad;font-size:11px}
 .overlay-mode{background:#18131c;padding:12px;min-width:240px}
-.overlay-head{display:flex;justify-content:space-between;align-items:center;gap:7px;margin-bottom:9px;font-size:13px;font-weight:750}
+.overlay-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:7px;margin-bottom:9px;font-size:13px;font-weight:750}
 .overlay-mode .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-.overlay-mode .skill{min-height:0;padding:8px;border-radius:7px}
-.overlay-mode .spell{width:24px;height:24px;border-radius:5px}
+.overlay-mode .skill{grid-template-columns:28px minmax(0,1fr);grid-template-rows:auto auto 4px;gap:5px;min-height:0;padding:8px;border-radius:9px}
+.overlay-mode .spell{grid-row:1}
+.overlay-mode .card-info{display:contents}
+.overlay-mode .card-bottom{grid-column:1/-1}
+.overlay-mode .spell{width:28px;height:28px;border-radius:6px}
 .overlay-mode .alias{display:none}
 .overlay-mode .card-top{gap:4px}
 .overlay-mode .name{font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .overlay-mode .seconds{font-size:25px}
-.overlay-mode .card-bottom{margin:6px 0}
+.overlay-mode .card-bottom{margin:0}
 .overlay-mode .status{font-size:10px}
 .overlay-mode .btn{padding:4px 6px;font-size:11px}
 .overlay-tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.overlay-mode .running-summary{font-size:10px;padding:4px 6px}
 .overlay-hint{font-size:10px;color:var(--muted);margin:8px 0 0}
 @media(max-width:760px){.wrap{width:calc(100% - 30px)}.top .wrap{min-height:61px}.brand em{display:none}.btn{padding:8px}.hero{min-height:214px;padding:24px}.hero-boss-art{right:2%;max-width:43%}.hero p:not(.boss){max-width:54%}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.shortcuts{align-items:flex-start;flex-direction:column}}
 @media(max-width:420px){.brand{gap:6px;font-size:13px}.logo{width:30px;height:30px}.actions{gap:5px}.actions .btn{font-size:11px;gap:4px}.actions .icon{width:15px}.hero{padding:18px}.hero h1{font-size:36px;letter-spacing:.03em}.hero-boss-art{right:-3%;height:92%;max-width:47%}.hero p{font-size:12px}.phase{padding:9px;gap:7px}.phase-main{gap:7px}.phase-icon{display:none}.section-title{font-size:16px}.section-tools .btn{font-size:11px;padding:5px}.grid{gap:8px}.skill{padding:9px;min-height:120px}.card-top{gap:5px}.name{font-size:13px}.alias{font-size:10px}.spell{width:29px;height:29px}.spell .icon{width:18px}.seconds{font-size:30px}}
+@media(max-width:850px){
+  .skill{grid-template-columns:34px minmax(0,1fr);grid-template-rows:auto auto 4px;gap:6px}
+  .skill .card-info{display:contents}
+  .card-bottom{grid-column:1/-1;margin:0}
+  .spell{width:34px;height:34px}
+}
+@media(max-width:420px){.section-title .running-summary{display:none}}
+@media(max-width:290px){.overlay-mode .status{white-space:normal;text-align:right}.overlay-mode .status::before{display:none}}
 </style>
 </head>
 <body>
@@ -126,7 +145,7 @@ footer{display:flex;justify-content:space-between;gap:12px;border-top:1px solid 
   </section>
   <section aria-labelledby="skills-title">
     <div class="section-head">
-      <h2 id="skills-title" class="section-title"><span data-icon="timer"></span>招式倒數</h2>
+      <h2 id="skills-title" class="section-title"><span data-icon="timer"></span>招式倒數<span class="running-summary" data-running-summary>0/6 倒數中</span></h2>
       <div class="section-tools">
         <button class="btn" type="button" data-action="test"><span data-icon="volume"></span>試聽</button>
         <button class="btn" type="button" data-action="reset"><span data-icon="reset"></span>全部重置</button>
@@ -171,6 +190,7 @@ const skills = [
 ].map((skill,index)=>({...skill,key:'F'+(index+1),deadline:0,remaining:skill.seconds,state:'idle',warned:false}));
 
 let secondPhase = false;
+let previousActiveCount;
 let voiceEnabled = true;
 let overlay;
 let audio;
@@ -180,8 +200,9 @@ try { voiceEnabled = localStorage.getItem('artale-voice') !== 'off'; } catch {}
 
 function cardMarkup(skill,index) {
   return `<button type="button" class="skill" data-skill="${index}" aria-keyshortcuts="${skill.key}" style="--tone:${skill.color};--rgb:${skill.rgb}">
-    <span class="card-top"><span class="spell"><img src="${spellArtwork[index]}" width="96" height="96" alt=""></span><span class="name">${skill.name}${skill.alias ? '<span class="alias">'+skill.alias+'</span>' : ''}</span><kbd>${skill.key}</kbd></span>
-    <span class="card-bottom"><span class="readout"><span class="seconds">${skill.seconds}</span><span class="unit">秒</span></span><span class="status">待啟動</span></span>
+    <span class="spell"><img src="${spellArtwork[index]}" width="96" height="96" alt=""></span>
+    <span class="card-info"><span class="card-top"><span class="name">${skill.name}${skill.alias ? '<span class="alias">'+skill.alias+'</span>' : ''}</span><kbd>${skill.key}</kbd></span>
+    <span class="card-bottom"><span class="readout"><span class="seconds">${skill.seconds}</span><span class="unit">秒</span></span><span class="status">待啟動</span></span></span>
     <span class="track" aria-hidden="true" style="display:block"><span class="fill" style="display:block"></span></span>
   </button>`;
 }
@@ -192,6 +213,7 @@ function mount(doc) {
     el, seconds:el.querySelector('.seconds'), status:el.querySelector('.status'), fill:el.querySelector('.fill')
   }));
   views.set(doc,cards);
+  previousActiveCount = undefined;
   doc.addEventListener('click',handleClick);
   doc.addEventListener('keydown',handleKey);
   drawControls();
@@ -213,6 +235,13 @@ function drawControls() {
 }
 const states = {idle:'待啟動',running:'倒數中',warning:'即將來臨',due:'等待實際出招',stopped:'已停止'};
 function drawTimers() {
+  const activeCount = skills.filter(skill=>skill.state==='running').length;
+  if (previousActiveCount !== activeCount) {
+    previousActiveCount = activeCount;
+    for (const doc of views.keys()) {
+      doc.querySelector('[data-running-summary]').textContent = activeCount+'/'+skills.length+' 倒數中';
+    }
+  }
   for (const cards of views.values()) cards.forEach((card,index)=>{
     const skill = skills[index];
     const status = skill.state==='running' && skill.remaining<=10?'warning':skill.state;
@@ -342,7 +371,7 @@ async function openOverlay() {
   style.textContent=document.querySelector('style').textContent;
   doc.head.append(style);
   doc.body.className='overlay-mode';
-  doc.body.innerHTML=`<div class="overlay-head"><span class="overlay-brand"><span class="logo" aria-hidden="true"></span>阿卡伊農</span><span data-phase-name></span><button class="btn" type="button" data-action="close">關閉</button></div>
+  doc.body.innerHTML=`<div class="overlay-head"><span class="overlay-brand"><span class="logo" aria-hidden="true"></span>阿卡伊農</span><span data-phase-name></span><span class="running-summary" data-running-summary>0/6 倒數中</span><button class="btn" type="button" data-action="close">關閉</button></div>
     <div class="grid" data-grid></div>
     <div class="overlay-tools"><button class="btn" type="button" data-action="phase">F7 階段</button><button class="btn" type="button" data-action="reset">重置</button><button class="btn" type="button" data-action="stop">停止</button><button class="btn" type="button" data-action="voice"><span data-icon="volume"></span><span data-voice-label></span></button></div>
     <p class="overlay-hint">${pinned?'此視窗可置頂。':'一般彈出視窗，置頂由作業系統管理。'}</p><p class="overlay-hint" role="status" data-notice></p>`;
