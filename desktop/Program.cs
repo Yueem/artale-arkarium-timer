@@ -145,7 +145,7 @@ namespace Artale.Desktop
         {
             var g = e.Graphics;
             int width = ClientSize.Width, height = ClientSize.Height;
-            if (width < 40 || height < 45) return;
+            if (width < 40 || height < (compact ? 34 : 45)) return;
             bool imminent = skill.Running && skill.Remaining <= 10;
             bool due = skill.Remaining == 0;
             Color tone = Theme.SkillColors[index];
@@ -175,9 +175,28 @@ namespace Artale.Desktop
                 g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                 g.DrawImage(skillIcon, layout.Symbol);
             }
-            TextRenderer.DrawText(g, compact ? skill.CompactName : skill.Name, titleFont, layout.Title, Theme.Text, CardText);
-
             Font detailFont = compactDetailFont ?? Font;
+            Color statusColor = skill.Running || due ? accent : Theme.Muted;
+            if (compact && !skill.IsIdle)
+            {
+                string description = imminent ? "快出招" : due ? "待出招" : skill.Running ? "倒數中" : "已停止";
+                int nameWidth = TextRenderer.MeasureText(g, skill.CompactName, titleFont, Size.Empty, CardText).Width;
+                int descriptionWidth = TextRenderer.MeasureText(g, description, detailFont, Size.Empty, CardText).Width;
+                int headingGap = LogicalToDeviceUnits(5);
+                if (nameWidth + headingGap + descriptionWidth > layout.Title.Width)
+                {
+                    description = imminent ? "將至" : due ? "待放" : skill.Running ? "倒數" : "停止";
+                    descriptionWidth = TextRenderer.MeasureText(g, description, detailFont, Size.Empty, CardText).Width;
+                }
+                var heading = CardLayout.SplitHeading(layout.Title, nameWidth, descriptionWidth, headingGap);
+                TextRenderer.DrawText(g, skill.CompactName, titleFont, heading.Name, Theme.Text, CardText);
+                TextRenderer.DrawText(g, description, detailFont, heading.Description, statusColor, CardText);
+            }
+            else
+            {
+                TextRenderer.DrawText(g, compact ? skill.CompactName : skill.Name, titleFont, layout.Title, Theme.Text, CardText);
+            }
+
             if (layout.Shortcut.Width > 0 && layout.Shortcut.Height > 0)
             {
                 int keyWidth = Math.Min(layout.Shortcut.Width,
@@ -196,11 +215,10 @@ namespace Artale.Desktop
                 return size.Width <= layout.Number.Width && size.Height <= layout.Number.Height;
             }) ?? numberFonts[numberFonts.Length - 1];
             TextRenderer.DrawText(g, remaining, numberFont, layout.Number, imminent ? accent : Theme.Text, CardText);
-            Color statusColor = skill.Running || due ? accent : Theme.Muted;
-            if (layout.Status.Height > 0 && !(compact && skill.IsIdle))
+            if (!compact && layout.Status.Height > 0)
             {
-                string status = compact && due ? "待出招" : skill.Status;
-                if (!compact && due && TextRenderer.MeasureText(g, status, detailFont, Size.Empty, TextFormatFlags.NoPadding).Width > layout.Status.Width)
+                string status = skill.Status;
+                if (due && TextRenderer.MeasureText(g, status, detailFont, Size.Empty, TextFormatFlags.NoPadding).Width > layout.Status.Width)
                     status = "等待出招";
                 TextRenderer.DrawText(g, status, detailFont, layout.Status,
                     statusColor, CardText | TextFormatFlags.Right);
@@ -518,7 +536,6 @@ namespace Artale.Desktop
     internal sealed class OverlayWindow : TimerWindow
     {
         private readonly MainWindow main;
-        private readonly Panel viewport = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Margin = new Padding(0) };
         private readonly TableLayoutPanel grid;
         private readonly ComboBox arrangement = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 78 };
         private readonly TrackBar transparency = new TrackBar
@@ -557,10 +574,8 @@ namespace Artale.Desktop
             overview.Controls.Add(RunningSummary);
             layout.Controls.Add(overview, 0, 1);
 
-            grid = new TableLayoutPanel { Margin = new Padding(0) };
-            viewport.Controls.Add(grid);
-            viewport.ClientSizeChanged += (sender, args) => FitCards();
-            layout.Controls.Add(viewport, 0, 2);
+            grid = CardGrid(Columns);
+            layout.Controls.Add(grid, 0, 2);
 
             var tools = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(4, 3, 20, 0) };
             tools.Controls.Add(arrangement);
@@ -595,21 +610,13 @@ namespace Artale.Desktop
 
         private int Columns => OverlayLayout.Columns((OverlayArrangement)arrangement.SelectedIndex);
 
-        private void FitCards()
-        {
-            Size minimum = LogicalToDeviceUnits(OverlayLayout.MinimumGridSize(Columns));
-            grid.Size = new Size(Math.Max(minimum.Width, viewport.ClientSize.Width),
-                Math.Max(minimum.Height, viewport.ClientSize.Height));
-        }
-
         private void ApplyArrangement(bool initial)
         {
             var mode = (OverlayArrangement)arrangement.SelectedIndex;
             Rectangle workArea = (initial ? Screen.FromControl(main) : Screen.FromControl(this)).WorkingArea;
             Size preferred = LogicalToDeviceUnits(OverlayLayout.PreferredSize(mode));
             int columns = OverlayLayout.Columns(mode);
-            Size gridMinimum = OverlayLayout.MinimumGridSize(columns);
-            Size minimum = LogicalToDeviceUnits(new Size(Math.Max(310, gridMinimum.Width + 26), gridMinimum.Height + 106));
+            Size minimum = LogicalToDeviceUnits(OverlayLayout.MinimumSize(mode));
             MinimumSize = new Size(Math.Min(workArea.Width, minimum.Width), Math.Min(workArea.Height, minimum.Height));
             Size = new Size(Math.Min(workArea.Width, Math.Max(MinimumSize.Width, preferred.Width)),
                 Math.Min(workArea.Height, Math.Max(MinimumSize.Height, preferred.Height)));
@@ -618,9 +625,7 @@ namespace Artale.Desktop
             Location = new Point(Math.Max(workArea.Left, Math.Min(left, workArea.Right - Width)),
                 Math.Max(workArea.Top, Math.Min(top, workArea.Bottom - Height)));
 
-            ArrangeCards(grid, columns);
-            viewport.AutoScrollPosition = Point.Empty;
-            FitCards();
+            if (grid.ColumnCount != columns) ArrangeCards(grid, columns);
         }
 
         private void ApplyOpacity()

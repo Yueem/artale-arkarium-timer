@@ -25,12 +25,16 @@ namespace Artale.Desktop
         {
             switch (arrangement)
             {
-                case OverlayArrangement.Horizontal: return new Size(780, 198);
-                case OverlayArrangement.Vertical: return new Size(310, 625);
-                default: return new Size(400, 388);
+                case OverlayArrangement.Horizontal: return new Size(980, 184);
+                case OverlayArrangement.Vertical: return new Size(310, 568);
+                default: return new Size(400, 350);
             }
         }
 
-        public static Size MinimumGridSize(int columns) => new Size(columns * 112, 6 / columns * 88);
+        public static Size MinimumSize(OverlayArrangement arrangement)
+        {
+            int columns = Columns(arrangement);
+            return new Size(System.Math.Max(310, columns * 154 + 26), 6 / columns * 74 + 106);
+        }
     }
 }

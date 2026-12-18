@@ -38,11 +38,24 @@ namespace Artale.Desktop
             int detailLeft = Math.Min(Number.Right + gap, inset + contentWidth);
             int detailWidth = inset + contentWidth - detailLeft;
             int shortcutHeight = Math.Min(Scale(compact ? 22 : 20), compact ? valueHeight : valueHeight / 2);
-            int statusHeight = Math.Min(Scale(18), valueHeight - shortcutHeight);
-            if (compact && statusHeight < Scale(16)) statusHeight = 0;
+            int statusHeight = compact ? 0 : Math.Min(Scale(18), valueHeight - shortcutHeight);
             int detailTop = valueTop + (valueHeight - shortcutHeight - statusHeight) / 2;
             Shortcut = new Rectangle(detailLeft, detailTop, detailWidth, shortcutHeight);
             Status = new Rectangle(detailLeft, Shortcut.Bottom, detailWidth, statusHeight);
+        }
+        // Put the status immediately after the text while using only the title row.
+        public static (Rectangle Name, Rectangle Description) SplitHeading(Rectangle bounds, int nameWidth,
+            int descriptionWidth, int gap)
+        {
+            if (descriptionWidth <= 0 || bounds.Width <= gap)
+                return (bounds, Rectangle.Empty);
+
+            int usableWidth = bounds.Width - gap;
+            int statusWidth = Math.Min(descriptionWidth, usableWidth * 2 / 5);
+            int displayedNameWidth = Math.Min(nameWidth, usableWidth - statusWidth);
+            var name = new Rectangle(bounds.Left, bounds.Top, displayedNameWidth, bounds.Height);
+            var description = new Rectangle(name.Right + gap, bounds.Top, statusWidth, bounds.Height);
+            return (name, description);
         }
     }
 
