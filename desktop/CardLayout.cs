@@ -19,7 +19,7 @@ namespace Artale.Desktop
             int gap = Scale(5);
             int contentWidth = Math.Max(0, size.Width - 2 * inset);
             int titleHeight = Math.Min(Scale(compact ? 22 : 29), Math.Max(0, size.Height / 3));
-            int iconWidth = !compact && contentWidth >= Scale(160) ? titleHeight + gap : 0;
+            int iconWidth = contentWidth >= titleHeight + gap + Scale(65) ? titleHeight + gap : 0;
             Symbol = new Rectangle(inset, inset, iconWidth == 0 ? 0 : titleHeight, titleHeight);
             Title = new Rectangle(inset + iconWidth, inset, contentWidth - iconWidth, titleHeight);
 

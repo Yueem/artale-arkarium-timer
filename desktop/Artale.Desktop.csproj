@@ -3,12 +3,13 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
-    <Version>2.1.2</Version>
+    <Version>2.1.3</Version>
     <AssemblyName>Artale-Arkarium-Desktop</AssemblyName>
     <ApplicationIcon>../assets/arkarium-icon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="System.Speech" />
+    <EmbeddedResource Include="../assets/skills/f*.png" LogicalName="SkillIcon.%(Filename).png" />
     <EmbeddedResource Include="arkarium.png" LogicalName="ArkariumPortrait" />
     <EmbeddedResource Include="../assets/arkarium-icon.ico" LogicalName="ArkariumIcon" />
   </ItemGroup>

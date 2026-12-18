@@ -102,6 +102,7 @@ namespace Artale.Desktop
         private readonly bool compact;
         private readonly int index;
         private readonly Font titleFont;
+        private readonly Bitmap skillIcon;
         private readonly Font[] numberFonts;
         private const TextFormatFlags CardText = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine |
             TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis;
@@ -112,6 +113,9 @@ namespace Artale.Desktop
             this.skill = skill;
             this.index = index;
             this.compact = compact;
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream($"SkillIcon.f{index + 1}.png"))
+            using (var bitmap = new Bitmap(stream))
+                skillIcon = new Bitmap(bitmap);
             titleFont = new Font("Microsoft JhengHei UI", compact ? 10 : 12, FontStyle.Bold);
             numberFonts = (compact ? new[] { 23, 19, 15, 12 } : new[] { 32, 25, 20, 15, 12 })
                 .Select(size => new Font("Consolas", size, FontStyle.Bold)).ToArray();
@@ -123,7 +127,6 @@ namespace Artale.Desktop
         }
 
         private string shortcut = "";
-        private static readonly string[] Symbols = { "◎", "ϟ", "∿", "◇", "✦", "✸" };
 
         public void RefreshState(string key = null)
         {
@@ -158,8 +161,8 @@ namespace Artale.Desktop
                 using (var path = Theme.Rounded(layout.Symbol, 7))
                 using (var brush = new SolidBrush(Color.FromArgb(42, accent)))
                     g.FillPath(brush, path);
-                TextRenderer.DrawText(g, Symbols[index], titleFont, layout.Symbol, accent,
-                    CardText | TextFormatFlags.HorizontalCenter);
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.DrawImage(skillIcon, layout.Symbol);
             }
             TextRenderer.DrawText(g, skill.Name, titleFont, layout.Title, Theme.Text, CardText);
 
@@ -204,6 +207,7 @@ namespace Artale.Desktop
             if (disposing)
             {
                 titleFont.Dispose();
+                skillIcon.Dispose();
                 foreach (var font in numberFonts) font.Dispose();
             }
             base.Dispose(disposing);
