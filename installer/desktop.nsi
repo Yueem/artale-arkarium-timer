@@ -2,7 +2,7 @@ Unicode true
 !include "MUI2.nsh"
 
 !ifndef VERSION
-  !define VERSION "2.1.1"
+  !define VERSION "2.1.2"
 !endif
 !define APP "Artale Arkarium Desktop"
 !define EXE "Artale-Arkarium-Desktop.exe"
@@ -30,6 +30,9 @@ VIProductVersion "${VERSION}.0"
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION OpenTimer
 !define MUI_FINISHPAGE_RUN_TEXT "$(LaunchTimer)"
+!define MUI_FINISHPAGE_SHOWREADME
+!define MUI_FINISHPAGE_SHOWREADME_FUNCTION CreateDesktopShortcut
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "$(DesktopShortcut)"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -41,6 +44,10 @@ VIProductVersion "${VERSION}.0"
 
 LangString LaunchTimer ${LANG_TRADCHINESE} "開啟阿卡伊農桌面版"
 LangString LaunchTimer ${LANG_ENGLISH} "Open the Arkarium timer"
+LangString DesktopShortcut ${LANG_TRADCHINESE} "建立桌面捷徑"
+LangString DesktopShortcut ${LANG_ENGLISH} "Create a desktop shortcut"
+LangString ShortcutFailed ${LANG_TRADCHINESE} "無法建立桌面捷徑。仍可從開始功能表開啟計時器。"
+LangString ShortcutFailed ${LANG_ENGLISH} "Could not create a desktop shortcut. You can still open the timer from the Start menu."
 LangString RemoveOld ${LANG_TRADCHINESE} "請先解除安裝舊版本，再選擇新的安裝路徑。"
 LangString RemoveOld ${LANG_ENGLISH} "Uninstall the existing version before choosing a new location."
 
@@ -96,8 +103,19 @@ Function OpenTimer
   ExecShell "open" "$INSTDIR\${EXE}"
 FunctionEnd
 
+Function CreateDesktopShortcut
+  SetShellVarContext current
+  SetOutPath "$INSTDIR"
+  ClearErrors
+  CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${ICON}"
+  ${If} ${Errors}
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$(ShortcutFailed)"
+  ${EndIf}
+FunctionEnd
+
 Section "Uninstall"
   SetShellVarContext current
+  Delete "$DESKTOP\${APP}.lnk"
   Delete "$SMPROGRAMS\${APP}.lnk"
   Delete "$INSTDIR\${EXE}"
   Delete "$INSTDIR\${ICON}"
