@@ -6,6 +6,7 @@ namespace Artale.Desktop
     internal sealed class CardLayout
     {
         public readonly bool Narrow;
+        public readonly bool Stacked;
         public readonly Rectangle Symbol;
         public readonly Rectangle Title;
         public readonly Rectangle Number;
@@ -13,21 +14,25 @@ namespace Artale.Desktop
         public readonly Rectangle Status;
         public readonly Rectangle Track;
 
-        public CardLayout(Size size, int dpi, bool compact)
+        public CardLayout(Size size, int dpi, bool compact, OverlayArrangement arrangement = OverlayArrangement.Grid)
         {
             int Scale(int pixels) => Math.Max(1, (pixels * dpi + 48) / 96);
-            Narrow = compact && size.Width < Scale(105);
-            if (Narrow)
+            bool horizontal = compact && arrangement == OverlayArrangement.Horizontal;
+            bool vertical = compact && arrangement == OverlayArrangement.Vertical;
+            Narrow = compact && !vertical && size.Width < Scale(105);
+            Stacked = horizontal || Narrow;
+            if (Stacked)
             {
                 int padding = Scale(5);
                 int gutter = Scale(2);
                 int width = Math.Max(0, size.Width - 2 * padding);
                 int header = Math.Min(Scale(18), size.Height / 3);
                 int trackY = Math.Max(header + padding, size.Height - Scale(7));
-                int keyHeight = Math.Min(Scale(17), (trackY - header - padding) / 2);
+                int valueSpace = Math.Max(0, trackY - header - padding);
+                int keyHeight = horizontal ? valueSpace / 4 : Math.Min(Scale(17), valueSpace / 2);
                 int keyY = trackY - gutter - keyHeight;
                 int numberY = padding + header + gutter;
-                int icon = width >= Scale(49) ? Math.Min(header, Scale(15)) : 0;
+                int icon = width >= Scale(49) ? Math.Min(header, Scale(Narrow ? 15 : 18)) : 0;
                 int titleX = padding + (icon > 0 ? icon + gutter : 0);
                 Symbol = new Rectangle(padding, padding + (header - icon) / 2, icon, icon);
                 Title = new Rectangle(titleX, padding, padding + width - titleX, header);
@@ -38,12 +43,12 @@ namespace Artale.Desktop
                 return;
             }
 
-            int inset = Scale(compact ? 7 : 13);
+            int inset = Scale(vertical ? 6 : compact ? 7 : 13);
             int gap = Scale(compact ? 3 : 5);
             int contentWidth = Math.Max(0, size.Width - 2 * inset);
             int titleHeight = Math.Min(Scale(compact ? 19 : 29), Math.Max(0, size.Height / 3));
             int trackTop = Math.Max(inset + titleHeight + gap, size.Height - Scale(8));
-            bool sideArtwork = size.Height >= Scale(82) && contentWidth >= Scale(compact ? 148 : 172);
+            bool sideArtwork = !vertical && size.Height >= Scale(82) && contentWidth >= Scale(compact ? 148 : 172);
             int iconSize = sideArtwork ? Scale(compact ? 38 : 54) : titleHeight;
             if (contentWidth < iconSize + gap + Scale(compact ? 52 : 65)) iconSize = 0;
             int iconWidth = iconSize == 0 ? 0 : iconSize + gap;
@@ -55,7 +60,7 @@ namespace Artale.Desktop
             int valueHeight = Math.Max(0, trackTop - gap - valueTop);
             int numberLeft = sideArtwork ? Title.Left : inset;
             int valueWidth = inset + contentWidth - numberLeft;
-            int numberWidth = Math.Min(Scale(compact ? 58 : 82), valueWidth / 2);
+            int numberWidth = Math.Min(Scale(vertical ? 48 : compact ? 58 : 82), valueWidth / 2);
             Number = new Rectangle(numberLeft, valueTop, numberWidth, valueHeight);
 
             int detailLeft = Math.Min(Number.Right + gap, inset + contentWidth);

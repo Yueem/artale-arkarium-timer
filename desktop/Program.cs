@@ -105,6 +105,7 @@ namespace Artale.Desktop
         private readonly Font compactDetailFont;
         private readonly Bitmap skillIcon;
         private readonly Font[] numberFonts;
+        public OverlayArrangement Arrangement { get; set; }
         private const TextFormatFlags CardText = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine |
             TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis;
         private string previousLabel;
@@ -119,7 +120,7 @@ namespace Artale.Desktop
                 skillIcon = new Bitmap(bitmap);
             titleFont = new Font("Microsoft JhengHei UI", compact ? 9.5f : 12, FontStyle.Bold);
             if (compact) compactDetailFont = new Font("Microsoft JhengHei UI", 8.5f);
-            numberFonts = (compact ? new[] { 23, 19, 15, 12 } : new[] { 32, 25, 20, 15, 12 })
+            numberFonts = (compact ? new[] { 30, 26, 23, 19, 15, 12 } : new[] { 32, 25, 20, 15, 12 })
                 .Select(size => new Font("Consolas", size, FontStyle.Bold)).ToArray();
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Dock = DockStyle.Fill;
@@ -162,7 +163,7 @@ namespace Artale.Desktop
                 g.DrawPath(border, outline);
             }
 
-            var layout = new CardLayout(ClientSize, DeviceDpi, compact);
+            var layout = new CardLayout(ClientSize, DeviceDpi, compact, Arrangement);
             var title = layout.Title;
             if (!compact) title.Width = Math.Max(0, title.Width - LogicalToDeviceUnits(30));
             if (layout.Symbol.Width > 0)
@@ -207,20 +208,16 @@ namespace Artale.Desktop
                 TextRenderer.DrawText(g, displayedName, nameFont, title, Theme.Text, CardText);
             }
 
+            float secondsSize = DrawRemaining(g, layout.Number, imminent ? accent : Theme.Text, layout.Stacked);
             if (layout.Shortcut.Width > 0 && layout.Shortcut.Height > 0)
             {
-                int keyWidth = Math.Min(layout.Shortcut.Width,
-                    TextRenderer.MeasureText(g, shortcut, detailFont).Width + LogicalToDeviceUnits(10));
-                int keyLeft = layout.Narrow ? layout.Shortcut.Left + (layout.Shortcut.Width - keyWidth) / 2 : layout.Shortcut.Right - keyWidth;
-                var keyBounds = new Rectangle(keyLeft, layout.Shortcut.Y, keyWidth, layout.Shortcut.Height);
-                using (var path = Theme.Rounded(keyBounds, 5))
-                using (var brush = new SolidBrush(Color.FromArgb(24, 18, 29)))
-                    g.FillPath(brush, path);
-                if (layout.Narrow) DrawFittedShortcut(g, keyBounds, detailFont, accent);
-                else TextRenderer.DrawText(g, shortcut, detailFont, keyBounds, accent, CardText | TextFormatFlags.HorizontalCenter);
+                if (compact && Arrangement == OverlayArrangement.Horizontal && secondsSize > 0)
+                {
+                    using (var proportional = new Font(detailFont.FontFamily, Math.Max(5, secondsSize * .30f), detailFont.Style))
+                        DrawShortcut(g, layout, proportional, accent);
+                }
+                else DrawShortcut(g, layout, detailFont, accent);
             }
-
-            DrawRemaining(g, layout.Number, imminent ? accent : Theme.Text, layout.Narrow);
             if (!compact && layout.Status.Height > 0)
             {
                 string status = skill.Status;
@@ -242,44 +239,62 @@ namespace Artale.Desktop
             }
         }
 
+        private void DrawShortcut(Graphics graphics, CardLayout layout, Font font, Color color)
+        {
+            int keyWidth = Math.Min(layout.Shortcut.Width,
+                TextRenderer.MeasureText(graphics, shortcut, font).Width + LogicalToDeviceUnits(8));
+            int left = layout.Stacked ? layout.Shortcut.Left + (layout.Shortcut.Width - keyWidth) / 2 :
+                compact && Arrangement == OverlayArrangement.Vertical ? layout.Shortcut.Left : layout.Shortcut.Right - keyWidth;
+            var bounds = new Rectangle(left, layout.Shortcut.Y, keyWidth, layout.Shortcut.Height);
+            using (var path = Theme.Rounded(bounds, 5))
+            using (var fill = new SolidBrush(Color.FromArgb(24, 18, 29)))
+                graphics.FillPath(fill, path);
+            DrawFittedShortcut(graphics, bounds, font, color);
+        }
+
         private void DrawFittedShortcut(Graphics graphics, Rectangle bounds, Font font, Color color)
         {
             const TextFormatFlags flags = CardText | TextFormatFlags.HorizontalCenter;
-            int measured = TextRenderer.MeasureText(graphics, shortcut, font, new Size(int.MaxValue, int.MaxValue), flags).Width;
-            if (measured <= bounds.Width)
+            Size measured = TextRenderer.MeasureText(graphics, shortcut, font, new Size(int.MaxValue, int.MaxValue), flags);
+            if (measured.Width <= bounds.Width && measured.Height <= bounds.Height)
             {
                 TextRenderer.DrawText(graphics, shortcut, font, bounds, color, flags);
                 return;
             }
 
-            float adjustedSize = Math.Max(5, font.SizeInPoints * bounds.Width / measured * .94f);
+            float scale = Math.Min(bounds.Width / (float)Math.Max(1, measured.Width),
+                bounds.Height / (float)Math.Max(1, measured.Height));
+            float adjustedSize = Math.Max(4, font.SizeInPoints * scale * .94f);
             using (var fitted = new Font(font.FontFamily, adjustedSize, font.Style))
                 TextRenderer.DrawText(graphics, shortcut, fitted, bounds, color, flags);
         }
 
-        private void DrawRemaining(Graphics graphics, Rectangle bounds, Color color, bool centered)
+        private float DrawRemaining(Graphics graphics, Rectangle bounds, Color color, bool centered)
         {
-            if (bounds.Width < 1 || bounds.Height < 1) return;
+            if (bounds.Width < 1 || bounds.Height < 1) return 0;
             var flags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter |
                 TextFormatFlags.NoPrefix | TextFormatFlags.PreserveGraphicsClipping;
             if (centered) flags |= TextFormatFlags.HorizontalCenter;
             var unconstrained = new Size(int.MaxValue, int.MaxValue);
             string remaining = skill.Remaining.ToString();
+            // Use the same font throughout the countdown, including as it drops below 100 and 10.
+            const string sample = "888";
             foreach (var font in numberFonts)
             {
-                Size fit = TextRenderer.MeasureText(graphics, remaining, font, unconstrained, flags);
+                Size fit = TextRenderer.MeasureText(graphics, sample, font, unconstrained, flags);
                 if (fit.Width > bounds.Width || fit.Height > bounds.Height) continue;
                 TextRenderer.DrawText(graphics, remaining, font, bounds, color, flags);
-                return;
+                return font.SizeInPoints;
             }
 
             var smallest = numberFonts[numberFonts.Length - 1];
-            Size measured = TextRenderer.MeasureText(graphics, remaining, smallest, unconstrained, flags);
+            Size measured = TextRenderer.MeasureText(graphics, sample, smallest, unconstrained, flags);
             float scale = Math.Min(bounds.Width / (float)Math.Max(1, measured.Width),
                 bounds.Height / (float)Math.Max(1, measured.Height));
             float adjustedSize = Math.Max(1, smallest.SizeInPoints * scale * .9f);
             using (var fitted = new Font(smallest.FontFamily, adjustedSize, smallest.Style))
                 TextRenderer.DrawText(graphics, remaining, fitted, bounds, color, flags);
+            return adjustedSize;
         }
 
         protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
@@ -693,8 +708,10 @@ namespace Artale.Desktop
 
             var layout = new TableLayoutPanel
             {
-                Dock = DockStyle.Fill, Padding = new Padding(5), ColumnCount = 1, RowCount = 4
+                Dock = DockStyle.Fill, Padding = new Padding(5), ColumnCount = 1, RowCount = 4,
+                GrowStyle = TableLayoutPanelGrowStyle.FixedSize
             };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -705,8 +722,14 @@ namespace Artale.Desktop
             overview.Controls.Add(RunningSummary);
             layout.Controls.Add(overview, 0, 1);
 
-            grid = new TableLayoutPanel { Dock = DockStyle.Fill, Margin = new Padding(0) };
-            layout.Controls.Add(grid, 0, 2);
+            // Bound the grid to the viewport even if a WinForms child reports a larger preferred width.
+            var viewport = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0), AutoScroll = false };
+            grid = new TableLayoutPanel { Margin = new Padding(0), GrowStyle = TableLayoutPanelGrowStyle.FixedSize };
+            viewport.Controls.Add(grid);
+            viewport.ClientSizeChanged += (sender, args) => grid.Bounds = viewport.ClientRectangle;
+            grid.SizeChanged += (sender, args) => SizeGridColumns();
+            layout.Controls.Add(viewport, 0, 2);
+            grid.Bounds = viewport.ClientRectangle;
 
             var layoutMenu = CreateMenu();
             Button layoutButton = null;
@@ -776,10 +799,34 @@ namespace Artale.Desktop
             Location = new Point(Math.Max(workArea.Left, Math.Min(left, workArea.Right - Width)),
                 Math.Max(workArea.Top, Math.Min(top, workArea.Bottom - Height)));
 
+            foreach (var card in Cards)
+            {
+                card.Arrangement = mode;
+                card.Margin = new Padding(4, mode == OverlayArrangement.Vertical ? 2 : 4, 4,
+                    mode == OverlayArrangement.Vertical ? 2 : 4);
+                card.Invalidate();
+            }
             Control[] tiles = visible.Length > 0
                 ? visible.Select(index => (Control)Cards[index]).ToArray()
                 : new Control[] { empty };
             ArrangeCards(grid, columns, tiles);
+            SizeGridColumns();
+        }
+
+        private void SizeGridColumns()
+        {
+            grid.SuspendLayout();
+            try
+            {
+                int columns = grid.ColumnStyles.Count;
+                for (int i = 0; i < columns; i++)
+                {
+                    var column = grid.ColumnStyles[i];
+                    column.SizeType = SizeType.Absolute;
+                    column.Width = OverlayLayout.ColumnWidth(grid.ClientSize.Width, columns, i);
+                }
+            }
+            finally { grid.ResumeLayout(true); }
         }
 
         private void ApplyOpacity() => Opacity = transparency.Value / 100.0;
