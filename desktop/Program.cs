@@ -733,9 +733,14 @@ namespace Artale.Desktop
         private readonly TableLayoutPanel layout;
         private readonly Panel viewport;
         private readonly TableLayoutPanel grid;
+        private readonly TableLayoutPanel toolbar = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, RowCount = 1,
+            GrowStyle = TableLayoutPanelGrowStyle.FixedSize
+        };
         private readonly FlowLayoutPanel tools = new FlowLayoutPanel
         {
-            Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, Margin = new Padding(4, 3, 20, 0)
+            Dock = DockStyle.Fill, AutoSize = true, WrapContents = true, Margin = new Padding(0)
         };
         private readonly Label empty = new Label
         {
@@ -828,9 +833,17 @@ namespace Artale.Desktop
             dragHandle.MouseDown += DragWindow;
             hint.SetToolTip(dragHandle, "拖曳移動浮窗");
             tools.Controls.Add(dragHandle);
-            tools.Controls.Add(new CaptionButton(true, Close) { Size = new Size(27, 27) });
             tools.MouseDown += DragWindow;
-            layout.Controls.Add(tools, 0, 1);
+            // Reserve a column so wrapping controls cannot push the close button onto another row.
+            toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            toolbar.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            toolbar.Controls.Add(tools, 0, 0);
+            toolbar.Controls.Add(new CaptionButton(true, Close)
+            {
+                Size = new Size(27, 27), Anchor = AnchorStyles.Top | AnchorStyles.Right
+            }, 1, 0);
+            layout.Controls.Add(toolbar, 0, 1);
             Controls.Add(layout);
             ClientSizeChanged += (sender, args) => UpdateToolbarFont();
             ApplyArrangement(initial: true);
@@ -856,9 +869,9 @@ namespace Artale.Desktop
                 layout.RowStyles[toolsRow].SizeType = SizeType.AutoSize;
                 layout.RowStyles[cardsRow].SizeType = SizeType.Percent;
                 layout.RowStyles[cardsRow].Height = 100;
-                layout.SetRow(tools, toolsRow);
+                layout.SetRow(toolbar, toolsRow);
                 layout.SetRow(viewport, cardsRow);
-                tools.Margin = toolsRow == 0 ? new Padding(4, 0, 4, 3) : new Padding(4, 3, 20, 0);
+                toolbar.Margin = toolsRow == 0 ? new Padding(4, 0, 4, 3) : new Padding(4, 3, 20, 0);
                 tools.Controls.SetChildIndex(transparency, mode == OverlayArrangement.Vertical ? 2 : 1);
             }
             finally { layout.ResumeLayout(true); }
