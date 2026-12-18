@@ -42,13 +42,16 @@ namespace Artale.Desktop
             return width / columns + (index < width % columns ? 1 : 0);
         }
 
+        public static bool ShowsHeader(OverlayArrangement arrangement) => arrangement == OverlayArrangement.Grid;
+        public static int ToolbarRow(OverlayArrangement arrangement) => arrangement == OverlayArrangement.Horizontal ? 2 : 3;
+
         public static Size PreferredSize(OverlayArrangement arrangement, int count)
         {
             int columns = Columns(arrangement, count);
             int rows = Rows(columns, count);
-            int width = arrangement == OverlayArrangement.Horizontal ? Math.Max(310, columns * 78 + 22) : columns == 1 ? 310 : 400;
+            int width = arrangement == OverlayArrangement.Horizontal ? Math.Max(350, columns * 78 + 22) : columns == 1 ? 310 : 400;
             int height = arrangement == OverlayArrangement.Horizontal ? 208 :
-                arrangement == OverlayArrangement.Vertical ? 142 + rows * 77 : 107 + rows * 77;
+                arrangement == OverlayArrangement.Vertical ? 138 + rows * 77 : 107 + rows * 77;
             return new Size(width, height);
         }
 
@@ -58,9 +61,9 @@ namespace Artale.Desktop
             int rows = Rows(columns, count);
             int cardHeight = arrangement == OverlayArrangement.Horizontal ? 96 : arrangement == OverlayArrangement.Vertical ? 76 : 74;
             int cardWidth = arrangement == OverlayArrangement.Horizontal ? 75 : 154;
-            // The vertical toolbar and overview can both wrap at the narrowest width.
-            int minimumWidth = arrangement == OverlayArrangement.Vertical ? 210 : 310;
-            int chromeHeight = arrangement == OverlayArrangement.Vertical ? 162 : 108;
+            // The titleless vertical footer can wrap on a narrow overlay.
+            int minimumWidth = arrangement == OverlayArrangement.Vertical ? 210 : arrangement == OverlayArrangement.Horizontal ? 350 : 310;
+            int chromeHeight = arrangement == OverlayArrangement.Vertical ? 138 : 108;
             return new Size(Math.Max(minimumWidth, columns * cardWidth + 26), rows * cardHeight + chromeHeight);
         }
     }

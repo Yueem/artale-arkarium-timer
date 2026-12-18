@@ -316,7 +316,7 @@ namespace Artale.Desktop
             const string sample = "888";
             foreach (var font in numberFonts)
             {
-                if (compact && Arrangement != OverlayArrangement.Vertical && font.SizeInPoints > 30) continue;
+                if (compact && Arrangement == OverlayArrangement.Grid && font.SizeInPoints > 30) continue;
                 Size fit = TextRenderer.MeasureText(graphics, sample, font, unconstrained, flags);
                 if (fit.Width > bounds.Width || fit.Height > bounds.Height) continue;
                 TextRenderer.DrawText(graphics, remaining, font, bounds, color, flags);
@@ -524,25 +524,26 @@ namespace Artale.Desktop
 
         private MainWindow Controller => main ?? (MainWindow)this;
 
+        protected void DragWindow(object sender, MouseEventArgs args)
+        {
+            if (args.Button != MouseButtons.Left) return;
+            ReleaseCapture();
+            SendMessage(Handle, 0x00A1, (IntPtr)2, IntPtr.Zero);
+        }
+
         protected Control TitleBar(string title, bool canMinimize)
         {
             var bar = new Panel { Height = 42, Dock = DockStyle.Fill, Margin = new Padding(4, 0, 4, 3), BackColor = Theme.Panel };
             bar.Resize += (sender, args) => Theme.ClipCorners(bar, 10);
-            MouseEventHandler move = (sender, args) =>
-            {
-                if (args.Button != MouseButtons.Left) return;
-                ReleaseCapture();
-                SendMessage(Handle, 0x00A1, (IntPtr)2, IntPtr.Zero);
-            };
-            bar.MouseDown += move;
+            bar.MouseDown += DragWindow;
             var brand = Theme.Label(title, Theme.Text);
             brand.Location = new Point(44, 10);
-            brand.MouseDown += move;
+            brand.MouseDown += DragWindow;
             var icon = new PictureBox { Location = new Point(9, 7), Size = new Size(26, 26), SizeMode = PictureBoxSizeMode.Zoom };
             var image = windowIcon.ToBitmap();
             icon.Image = image;
             icon.Disposed += (sender, args) => image.Dispose();
-            icon.MouseDown += move;
+            icon.MouseDown += DragWindow;
             bar.Controls.Add(brand);
             bar.Controls.Add(icon);
 
@@ -705,6 +706,12 @@ namespace Artale.Desktop
     internal sealed class OverlayWindow : TimerWindow
     {
         private readonly MainWindow main;
+        private readonly TableLayoutPanel layout;
+        private readonly Control titleBar;
+        private readonly FlowLayoutPanel overview;
+        private readonly Panel viewport;
+        private readonly Label dragHandle;
+        private readonly CaptionButton closeOverlay;
         private readonly TableLayoutPanel grid;
         private readonly FlowLayoutPanel tools = new FlowLayoutPanel
         {
@@ -737,7 +744,7 @@ namespace Artale.Desktop
             transparency.Value = MainWindow.ReadIntSetting("OverlayOpacity", 100, OverlayOpacitySlider.Minimum, OverlayOpacitySlider.Maximum);
             ApplyOpacity();
 
-            var layout = new TableLayoutPanel
+            layout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill, Padding = new Padding(5), ColumnCount = 1, RowCount = 4,
                 GrowStyle = TableLayoutPanelGrowStyle.FixedSize
@@ -747,13 +754,14 @@ namespace Artale.Desktop
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.Controls.Add(TitleBar("阿卡伊農浮窗", false), 0, 0);
-            var overview = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(6, 2, 6, 1) };
+            titleBar = TitleBar("阿卡伊農浮窗", false);
+            layout.Controls.Add(titleBar, 0, 0);
+            overview = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(6, 2, 6, 1) };
             overview.Controls.Add(RunningSummary);
             layout.Controls.Add(overview, 0, 1);
 
             // Bound the grid to the viewport even if a WinForms child reports a larger preferred width.
-            var viewport = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0), AutoScroll = false };
+            viewport = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0), AutoScroll = false };
             grid = new TableLayoutPanel { Margin = new Padding(0), GrowStyle = TableLayoutPanelGrowStyle.FixedSize };
             viewport.Controls.Add(grid);
             viewport.ClientSizeChanged += (sender, args) => grid.Bounds = viewport.ClientRectangle;
@@ -795,6 +803,16 @@ namespace Artale.Desktop
             actions = Theme.Button("操作", () => menu.Show(actions, new Point(0, actions.Height)));
             actions.Disposed += (sender, args) => menu.Dispose();
             tools.Controls.Add(actions);
+            dragHandle = Theme.Label("⋮⋮", Theme.Muted);
+            dragHandle.Cursor = Cursors.SizeAll;
+            dragHandle.AccessibleName = "拖曳移動浮窗";
+            dragHandle.Margin = new Padding(1, 5, 4, 3);
+            dragHandle.MouseDown += DragWindow;
+            hint.SetToolTip(dragHandle, "拖曳移動浮窗");
+            tools.Controls.Add(dragHandle);
+            closeOverlay = new CaptionButton(true, Close) { Size = new Size(27, 27) };
+            tools.Controls.Add(closeOverlay);
+            tools.MouseDown += DragWindow;
             layout.Controls.Add(tools, 0, 3);
             Controls.Add(layout);
             ApplyArrangement(initial: true);
@@ -810,11 +828,36 @@ namespace Artale.Desktop
 
         public void RefreshVisibleSkills() => ApplyArrangement(initial: false);
 
+        private void ArrangeChrome(OverlayArrangement mode)
+        {
+            bool header = OverlayLayout.ShowsHeader(mode);
+            int toolsRow = OverlayLayout.ToolbarRow(mode);
+            int cardsRow = toolsRow == 2 ? 3 : 2;
+            layout.SuspendLayout();
+            try
+            {
+                titleBar.Visible = header;
+                overview.Visible = header;
+                dragHandle.Visible = !header;
+                closeOverlay.Visible = !header;
+                layout.RowStyles[0].Height = header ? LogicalToDeviceUnits(42) : 0;
+                layout.RowStyles[1].SizeType = header ? SizeType.AutoSize : SizeType.Absolute;
+                layout.RowStyles[1].Height = 0;
+                layout.RowStyles[toolsRow].SizeType = SizeType.AutoSize;
+                layout.RowStyles[cardsRow].SizeType = SizeType.Percent;
+                layout.RowStyles[cardsRow].Height = 100;
+                layout.SetRow(tools, toolsRow);
+                layout.SetRow(viewport, cardsRow);
+                tools.Margin = toolsRow == 2 ? new Padding(4, 0, 4, 3) : new Padding(4, 3, 20, 0);
+                tools.Controls.SetChildIndex(transparency, mode == OverlayArrangement.Vertical ? 2 : 1);
+            }
+            finally { layout.ResumeLayout(true); }
+        }
+
         private void ApplyArrangement(bool initial)
         {
             var mode = arrangement;
-            // Keep both menus together if the opacity slider flows onto the next line.
-            tools.Controls.SetChildIndex(transparency, mode == OverlayArrangement.Vertical ? 2 : 1);
+            ArrangeChrome(mode);
             Rectangle workArea = (initial ? Screen.FromControl(main) : Screen.FromControl(this)).WorkingArea;
             int[] visible = OverlayLayout.VisibleIndices(main.OverlaySkillMask);
             Size preferred = LogicalToDeviceUnits(OverlayLayout.PreferredSize(mode, visible.Length));

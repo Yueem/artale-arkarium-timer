@@ -26,13 +26,14 @@ namespace Artale.Desktop
                 int padding = Scale(5);
                 int gutter = Scale(2);
                 int width = Math.Max(0, size.Width - 2 * padding);
-                int header = Math.Min(Scale(18), size.Height / 3);
+                int header = Math.Min(Scale(horizontal ? 26 : 18), size.Height / 3);
                 int trackY = Math.Max(header + padding, size.Height - Scale(7));
                 int valueSpace = Math.Max(0, trackY - header - padding);
                 int keyHeight = horizontal ? valueSpace / 4 : Math.Min(Scale(17), valueSpace / 2);
                 int keyY = trackY - gutter - keyHeight;
                 int numberY = padding + header + gutter;
-                int icon = width >= Scale(49) ? Math.Min(header, Scale(Narrow ? 15 : 18)) : 0;
+                int iconLimit = horizontal ? (Narrow ? 19 : 24) : 15;
+                int icon = width >= Scale(49) ? Math.Min(header, Scale(iconLimit)) : 0;
                 int titleX = padding + (icon > 0 ? icon + gutter : 0);
                 Symbol = new Rectangle(padding, padding + (header - icon) / 2, icon, icon);
                 Title = new Rectangle(titleX, padding, padding + width - titleX, header);
