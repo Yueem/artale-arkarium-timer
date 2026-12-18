@@ -869,7 +869,7 @@ namespace Artale.Desktop
             UpdateShortcutLabels();
             options.Controls.Add(Theme.Button("按鍵設定", EditHotkeys));
             options.Controls.Add(voice);
-            options.Controls.Add(Theme.Button("試聽", () => Speak("語音測試，阿卡伊農的招式即將來臨。")));
+            options.Controls.Add(Theme.Button("試聽", () => Speak(State.Skills[0].WarningSpeech)));
             layout.Controls.Add(options, 0, 5);
             layout.Controls.Add(hotkeyStatus, 0, 6);
             layout.Controls.Add(notice, 0, 7);
@@ -964,11 +964,11 @@ namespace Artale.Desktop
 
         private void Tick()
         {
-            string warnings = State.Advance(clock.ElapsedMilliseconds);
+            var warnings = State.Advance(clock.ElapsedMilliseconds);
             if (warnings.Length > 0)
             {
-                notice.Text = warnings + "即將來臨。";
-                if (voice.Checked) Speak(notice.Text);
+                notice.Text = string.Join("、", warnings.Select(skill => skill.Name)) + "即將來臨。";
+                if (voice.Checked) Speak(string.Join("。", warnings.Select(skill => skill.WarningSpeech)));
             }
             RefreshBoth();
         }
