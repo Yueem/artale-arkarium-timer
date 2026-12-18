@@ -101,8 +101,11 @@ namespace Artale.Desktop
         private readonly Skill skill;
         private readonly bool compact;
         private readonly int index;
-        private readonly Font titleFont;
-        private readonly Font compactDetailFont;
+        private Font titleFont;
+        private Font compactDetailFont;
+        private Font overlayNumberFont;
+        private float activeTextScale;
+        private OverlayArrangement activeFontArrangement;
         private readonly Bitmap skillIcon;
         private readonly Font[] numberFonts;
         public OverlayArrangement Arrangement { get; set; }
@@ -119,8 +122,7 @@ namespace Artale.Desktop
             using (var bitmap = new Bitmap(stream))
                 skillIcon = new Bitmap(bitmap);
             titleFont = new Font("Microsoft JhengHei UI", compact ? 9.5f : 12, FontStyle.Bold);
-            if (compact) compactDetailFont = new Font("Microsoft JhengHei UI", 8.5f);
-            numberFonts = (compact ? new[] { 44, 40, 36, 32, 30, 26, 23, 19, 15, 12 } : new[] { 32, 25, 20, 15, 12 })
+            numberFonts = compact ? Array.Empty<Font>() : new[] { 32, 25, 20, 15, 12 }
                 .Select(size => new Font("Consolas", size, FontStyle.Bold)).ToArray();
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Dock = DockStyle.Fill;
@@ -168,6 +170,7 @@ namespace Artale.Desktop
             }
 
             var layout = new CardLayout(ClientSize, DeviceDpi, compact, Arrangement);
+            if (compact) UpdateOverlayFonts(layout.TextScale);
             var title = layout.Title;
             if (!compact) title.Width = Math.Max(0, title.Width - LogicalToDeviceUnits(30));
             if (layout.Symbol.Width > 0)
@@ -304,6 +307,21 @@ namespace Artale.Desktop
                 TextRenderer.DrawText(graphics, shortcut, fitted, bounds, color, flags);
         }
 
+        private void UpdateOverlayFonts(float scale)
+        {
+            if (activeTextScale == scale && activeFontArrangement == Arrangement) return;
+            activeTextScale = scale;
+            activeFontArrangement = Arrangement;
+
+            titleFont.Dispose();
+            compactDetailFont?.Dispose();
+            overlayNumberFont?.Dispose();
+            titleFont = new Font("Microsoft JhengHei UI", 9.5f * scale, FontStyle.Bold);
+            compactDetailFont = new Font("Microsoft JhengHei UI", 8.5f * scale);
+            float numberSize = Arrangement == OverlayArrangement.Vertical ? 38 : Arrangement == OverlayArrangement.Horizontal ? 31 : 27;
+            overlayNumberFont = new Font("Consolas", numberSize * scale, FontStyle.Bold);
+        }
+
         private float DrawRemaining(Graphics graphics, Rectangle bounds, Color color, TextFormatFlags alignment)
         {
             if (bounds.Width < 1 || bounds.Height < 1) return 0;
@@ -316,17 +334,22 @@ namespace Artale.Desktop
             const string sample = "888";
             foreach (var font in numberFonts)
             {
-                if (compact && Arrangement == OverlayArrangement.Grid && font.SizeInPoints > 30) continue;
                 Size fit = TextRenderer.MeasureText(graphics, sample, font, unconstrained, flags);
                 if (fit.Width > bounds.Width || fit.Height > bounds.Height) continue;
                 TextRenderer.DrawText(graphics, remaining, font, bounds, color, flags);
                 return font.SizeInPoints;
             }
 
-            var smallest = numberFonts[numberFonts.Length - 1];
+            var smallest = compact ? overlayNumberFont : numberFonts[numberFonts.Length - 1];
             Size measured = TextRenderer.MeasureText(graphics, sample, smallest, unconstrained, flags);
             float scale = Math.Min(bounds.Width / (float)Math.Max(1, measured.Width),
                 bounds.Height / (float)Math.Max(1, measured.Height));
+            if (scale >= 1)
+            {
+                TextRenderer.DrawText(graphics, remaining, smallest, bounds, color, flags);
+                return smallest.SizeInPoints;
+            }
+
             float adjustedSize = Math.Max(1, smallest.SizeInPoints * scale * .9f);
             using (var fitted = new Font(smallest.FontFamily, adjustedSize, smallest.Style))
                 TextRenderer.DrawText(graphics, remaining, fitted, bounds, color, flags);
@@ -342,6 +365,7 @@ namespace Artale.Desktop
             {
                 titleFont.Dispose();
                 compactDetailFont?.Dispose();
+                overlayNumberFont?.Dispose();
                 skillIcon.Dispose();
                 foreach (var font in numberFonts) font.Dispose();
             }
@@ -725,6 +749,9 @@ namespace Artale.Desktop
         private static readonly string[] ArrangementNames = { "雙欄", "橫排", "豎排" };
         private readonly OverlayOpacitySlider transparency = new OverlayOpacitySlider();
         private OverlayArrangement arrangement;
+        private Font toolbarFont;
+        private float toolbarScale;
+        private Size toolbarReference;
 
         private static ContextMenuStrip CreateMenu() => new ContextMenuStrip
         {
@@ -792,6 +819,7 @@ namespace Artale.Desktop
             }
             tools.Controls.Add(layoutButton);
             tools.Controls.Add(transparency);
+            tools.FontChanged += (sender, args) => layoutMenu.Font = tools.Font;
             var hint = new ToolTip();
             hint.SetToolTip(transparency, "浮窗不透明度（30%–100%）");
             hint.SetToolTip(layoutButton, "切換橫排、豎排或雙欄");
@@ -802,6 +830,7 @@ namespace Artale.Desktop
             Button actions = null;
             actions = Theme.Button("操作", () => menu.Show(actions, new Point(0, actions.Height)));
             actions.Disposed += (sender, args) => menu.Dispose();
+            tools.FontChanged += (sender, args) => menu.Font = tools.Font;
             tools.Controls.Add(actions);
             dragHandle = Theme.Label("⋮⋮", Theme.Muted);
             dragHandle.Cursor = Cursors.SizeAll;
@@ -815,6 +844,7 @@ namespace Artale.Desktop
             tools.MouseDown += DragWindow;
             layout.Controls.Add(tools, 0, 3);
             Controls.Add(layout);
+            ClientSizeChanged += (sender, args) => UpdateToolbarFont();
             ApplyArrangement(initial: true);
             Shown += (sender, args) =>
             {
@@ -861,6 +891,7 @@ namespace Artale.Desktop
             Rectangle workArea = (initial ? Screen.FromControl(main) : Screen.FromControl(this)).WorkingArea;
             int[] visible = OverlayLayout.VisibleIndices(main.OverlaySkillMask);
             Size preferred = LogicalToDeviceUnits(OverlayLayout.PreferredSize(mode, visible.Length));
+            toolbarReference = preferred;
             int columns = OverlayLayout.Columns(mode, visible.Length);
             Size minimum = LogicalToDeviceUnits(OverlayLayout.MinimumSize(mode, visible.Length));
             MinimumSize = new Size(Math.Min(workArea.Width, minimum.Width), Math.Min(workArea.Height, minimum.Height));
@@ -883,6 +914,24 @@ namespace Artale.Desktop
                 : new Control[] { empty };
             ArrangeCards(grid, columns, tiles);
             SizeGridColumns();
+            UpdateToolbarFont();
+        }
+
+        private void UpdateToolbarFont()
+        {
+            if (toolbarReference.Width <= 0 || toolbarReference.Height <= 0) return;
+            float scale = OverlayLayout.ToolbarTextScale(ClientSize, toolbarReference);
+            if (toolbarScale == scale) return;
+            toolbarScale = scale;
+            var previous = toolbarFont;
+            toolbarFont = new Font(Font.FontFamily, Font.SizeInPoints * scale, Font.Style);
+            tools.Font = toolbarFont;
+            titleBar.Font = toolbarFont;
+            overview.Font = toolbarFont;
+            empty.Font = toolbarFont;
+            transparency.Width = LogicalToDeviceUnits((int)Math.Round(120 * scale));
+            transparency.Height = LogicalToDeviceUnits((int)Math.Round(30 * scale));
+            previous?.Dispose();
         }
 
         private void SizeGridColumns()
@@ -919,6 +968,7 @@ namespace Artale.Desktop
                 if (empty.Parent == null) empty.Dispose();
             }
             base.Dispose(disposing);
+            if (disposing) toolbarFont?.Dispose();
         }
 
     }

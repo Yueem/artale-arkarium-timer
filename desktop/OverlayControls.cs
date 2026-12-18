@@ -54,8 +54,9 @@ namespace Artale.Desktop
             }
         }
 
+        private int LabelWidth => TextRenderer.MeasureText("100%", Font).Width;
         private int TrackStart => LogicalToDeviceUnits(12);
-        private int TrackLength => Math.Max(1, Width - TrackStart - LogicalToDeviceUnits(48));
+        private int TrackLength => Math.Max(1, Width - TrackStart - LabelWidth - LogicalToDeviceUnits(12));
 
         protected override AccessibleObject CreateAccessibilityInstance() => new SliderAccessibleObject(this);
 
@@ -85,7 +86,7 @@ namespace Artale.Desktop
                 g.FillEllipse(knob, thumb - radius, middle - radius, radius * 2, radius * 2);
             }
             var label = new Rectangle(TrackStart + TrackLength + LogicalToDeviceUnits(6), 0,
-                LogicalToDeviceUnits(36), Height);
+                LabelWidth, Height);
             TextRenderer.DrawText(g, $"{value}%", Font, label, Theme.Text,
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
         }
