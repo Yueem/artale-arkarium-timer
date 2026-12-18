@@ -699,7 +699,8 @@ namespace Artale.Desktop
             int index = Controller.SkillForShortcut(key);
             if (index >= 0)
             {
-                if ((message.LParam.ToInt64() & (1L << 30)) == 0) Controller.StartSkill(index);
+                if (!Controller.GlobalShortcutsEnabled && (message.LParam.ToInt64() & (1L << 30)) == 0)
+                    Controller.StartSkill(index);
                 return true;
             }
             switch (key)
@@ -968,16 +969,6 @@ namespace Artale.Desktop
     internal sealed class MainWindow : TimerWindow
     {
         private const string SettingsPath = @"Software\Artale\ArkariumDesktop";
-        private const int HotKeyMessage = 0x0312;
-        private const int FirstHotkey = 80;
-        private const uint NoRepeat = 0x4000;
-
-
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern bool RegisterHotKey(IntPtr window, int id, uint modifiers, uint virtualKey);
-
-        [DllImport("user32.dll")]
-        private static extern bool UnregisterHotKey(IntPtr window, int id);
 
         private readonly Stopwatch clock = Stopwatch.StartNew();
         private readonly Timer ticker = new Timer { Interval = 100 };
@@ -985,7 +976,8 @@ namespace Artale.Desktop
         private readonly Label hotkeyStatus = Theme.Label("", Theme.Muted);
         private readonly CheckBox voice = new CheckBox { Text = "語音提醒", Checked = true, AutoSize = true, Margin = new Padding(0, 6, 14, 4) };
         private const string OverlayMaskKey = "OverlaySkillMaskV3";
-        private readonly bool[] registered = new bool[TimerState.SkillCount];
+        private readonly RawKeyboard keyboard = new RawKeyboard();
+        private bool editingHotkeys;
         private Keys[] bindings = ReadBindings();
         public int OverlaySkillMask { get; private set; } = ReadOverlaySkillMask();
         private string[] shortcutLabels;
@@ -1045,7 +1037,13 @@ namespace Artale.Desktop
             };
 
             voice.CheckedChanged += (sender, args) => { if (!voice.Checked) synthesizer?.SpeakAsyncCancelAll(); };
-            Shown += (sender, args) => { ConfigureHotkeys(); ticker.Start(); };
+            Shown += (sender, args) =>
+            {
+                HandleCreated += (owner, eventArgs) => ListenForShortcuts();
+                HandleDestroyed += (owner, eventArgs) => keyboard.Dispose();
+                ListenForShortcuts();
+                ticker.Start();
+            };
             ticker.Tick += (sender, args) => Tick();
             RefreshTimers();
             notice.Text = "每輪剩 10 秒提醒一次 · F12 全部重置 · Pause 停止";
@@ -1248,9 +1246,11 @@ namespace Artale.Desktop
 
         public int SkillForShortcut(Keys key) => Array.IndexOf(bindings, key);
 
+        public bool GlobalShortcutsEnabled => keyboard.Enabled;
+
         private void EditHotkeys()
         {
-            UnregisterHotkeys();
+            editingHotkeys = true;
             try
             {
                 using (var dialog = new HotkeyDialog(State.Skills, bindings))
@@ -1264,59 +1264,36 @@ namespace Artale.Desktop
             }
             finally
             {
-                ConfigureHotkeys();
+                editingHotkeys = false;
+                UpdateShortcutLabels();
+                RefreshBoth();
             }
         }
 
-        private void ConfigureHotkeys()
+        private void ListenForShortcuts()
         {
-            UnregisterHotkeys();
-            UpdateShortcutLabels();
-            RefreshBoth();
-            for (int i = 0; i < registered.Length; i++)
-            {
-                Keys key = bindings[i];
-                registered[i] = RegisterHotKey(Handle, FirstHotkey + i, NoRepeat | Hotkeys.WindowsModifiers(key),
-                    (uint)(key & Keys.KeyCode));
-            }
-            var unavailable = registered.Select((ok, i) => ok ? null : ShortcutLabel(i)).Where(key => key != null).ToArray();
-            hotkeyStatus.Text = unavailable.Length == 0
-                ? "全域快捷鍵已啟用。遊戲視窗取得焦點時也能操作。"
-                : "無法註冊 " + string.Join("、", unavailable) + "。請到「按鍵設定」更換，或點擊招式卡片。";
-        }
-
-        private void UnregisterHotkeys()
-        {
-            if (!IsHandleCreated) return;
-            for (int i = 0; i < registered.Length; i++)
-            {
-                if (!registered[i]) continue;
-                UnregisterHotKey(Handle, FirstHotkey + i);
-                registered[i] = false;
-            }
+            keyboard.Listen(Handle);
+            hotkeyStatus.Text = keyboard.Enabled
+                ? "全域快捷鍵已啟用，可與遊戲共用按鍵。"
+                : "全域快捷鍵無法啟用。請在計時器視窗使用快捷鍵，或點擊招式卡片。";
         }
 
         protected override void WndProc(ref Message message)
         {
-            if (message.Msg == HotKeyMessage)
+            if (message.Msg == RawKeyboard.InputMessage && keyboard.Enabled)
             {
-                int index = message.WParam.ToInt32() - FirstHotkey;
-                if (index >= 0 && index < registered.Length && registered[index])
-                {
-                    long packed = message.LParam.ToInt64();
-                    Keys key = bindings[index];
-                    if ((packed & 0x0007) == Hotkeys.WindowsModifiers(key) &&
-                        ((packed >> 16) & 0xffff) == (long)(key & Keys.KeyCode))
-                        StartSkill(index);
-                    return;
-                }
+                Keys key = keyboard.ReadPress(message.LParam);
+                int index = editingHotkeys ? -1 : SkillForShortcut(key);
+                if (index >= 0) StartSkill(index);
             }
+            else if (message.Msg == RawKeyboard.DeviceChangeMessage && keyboard.Enabled)
+                keyboard.DeviceChanged(message.WParam, message.LParam);
             base.WndProc(ref message);
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            UnregisterHotkeys();
+            keyboard.Dispose();
             overlay?.Close();
             ticker.Stop();
             base.OnFormClosed(e);
@@ -1326,6 +1303,7 @@ namespace Artale.Desktop
         {
             if (disposing)
             {
+                keyboard.Dispose();
                 ticker.Dispose();
                 synthesizer?.Dispose();
                 portrait.Dispose();

@@ -17,7 +17,8 @@ namespace Artale.Desktop
             if (key == Keys.F12 || binding == (Keys.Alt | Keys.F4)) return false;
 
             return (key >= Keys.A && key <= Keys.Z) || (key >= Keys.D0 && key <= Keys.D9) ||
-                (key >= Keys.NumPad0 && key <= Keys.NumPad9) || (key >= Keys.F1 && key <= Keys.F24);
+                (key >= Keys.NumPad0 && key <= Keys.NumPad9) || (key >= Keys.F1 && key <= Keys.F24) ||
+                key == Keys.Insert || key == Keys.Delete || (key >= Keys.PageUp && key <= Keys.Down);
         }
 
         public static bool HasConflict(Keys[] bindings) => bindings.Distinct().Count() != bindings.Length;
@@ -51,20 +52,18 @@ namespace Artale.Desktop
             return bindings;
         }
 
-        public static uint WindowsModifiers(Keys binding)
-        {
-            uint mods = 0;
-            if ((binding & Keys.Alt) != 0) mods |= 1;
-            if ((binding & Keys.Control) != 0) mods |= 2;
-            if ((binding & Keys.Shift) != 0) mods |= 4;
-            return mods;
-        }
-
         public static string Name(Keys binding)
         {
             Keys key = binding & Keys.KeyCode;
             string name = key >= Keys.D0 && key <= Keys.D9 ? (key - Keys.D0).ToString() : key.ToString();
             if (key >= Keys.NumPad0 && key <= Keys.NumPad9) name = "Num " + (key - Keys.NumPad0);
+            switch (key)
+            {
+                case Keys.Insert: name = "Ins"; break;
+                case Keys.Delete: name = "Del"; break;
+                case Keys.PageUp: name = "PgUp"; break;
+                case Keys.PageDown: name = "PgDn"; break;
+            }
             string prefix = "";
             if ((binding & Keys.Control) != 0) prefix += "Ctrl+";
             if ((binding & Keys.Alt) != 0) prefix += "Alt+";
@@ -99,7 +98,7 @@ namespace Artale.Desktop
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-            var intro = Theme.Label("所有招式按鍵皆為全域快捷鍵，請按下想使用的鍵。\n支援英數字、數字鍵盤與功能鍵，可搭配 Ctrl、Alt、Shift。", Theme.Muted);
+            var intro = Theme.Label("全域快捷鍵可與遊戲共用，可搭配 Ctrl、Alt、Shift。\n支援英數字、F 鍵、數字鍵盤、Ins、Del、Home、End、方向鍵及翻頁鍵。", Theme.Muted);
             layout.Controls.Add(intro, 0, 0);
             layout.SetColumnSpan(intro, 2);
             buttons = skills.Select((skill, index) =>
