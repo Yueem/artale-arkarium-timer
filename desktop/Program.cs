@@ -998,45 +998,45 @@ namespace Artale.Desktop
                 Dock = DockStyle.Fill, Padding = new Padding(14), ColumnCount = 1, RowCount = 8
             };
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 45));
-            var heroRow = new RowStyle(SizeType.Absolute, 207);
-            layout.RowStyles.Add(heroRow);
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 27));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             for (int i = 0; i < 3; i++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            var heroRow = new RowStyle(SizeType.Absolute, 270);
+            layout.RowStyles.Add(heroRow);
             layout.Controls.Add(TitleBar("Artale  ·  突襲計時器", true), 0, 0);
-            layout.Controls.Add(CreateHero(), 0, 1);
 
             var controls = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(4, 10, 0, 4) };
             controls.Controls.Add(Theme.Button("浮動視窗", ShowOverlay));
             controls.Controls.Add(Theme.Button("全部重置", Reset));
-            layout.Controls.Add(controls, 0, 2);
+            layout.Controls.Add(controls, 0, 1);
             var heading = new FlowLayoutPanel { Dock = DockStyle.Fill, Margin = new Padding(7, 0, 7, 0) };
             var skillHeading = Theme.Label("招式倒數", Theme.Text);
             heading.Controls.Add(skillHeading);
             heading.Controls.Add(RunningSummary);
-            layout.Controls.Add(heading, 0, 3);
-            layout.Controls.Add(CardGrid(4), 0, 4);
+            layout.Controls.Add(heading, 0, 2);
+            layout.Controls.Add(CardGrid(4), 0, 3);
 
             var options = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(4, 7, 4, 0) };
             UpdateShortcutLabels();
             options.Controls.Add(Theme.Button("按鍵設定", EditHotkeys));
             options.Controls.Add(voice);
             options.Controls.Add(Theme.Button("試聽", () => Speak(State.Skills[0].WarningSpeech)));
-            layout.Controls.Add(options, 0, 5);
-            layout.Controls.Add(hotkeyStatus, 0, 6);
-            layout.Controls.Add(notice, 0, 7);
-            Controls.Add(layout);
-            AddResizeGrip();
+            layout.Controls.Add(options, 0, 4);
+            layout.Controls.Add(hotkeyStatus, 0, 5);
+            layout.Controls.Add(notice, 0, 6);
+            layout.Controls.Add(CreateHero(), 0, 7);
             layout.SizeChanged += (sender, args) =>
             {
                 var textSize = new Size(Math.Max(1, layout.ClientSize.Width - layout.Padding.Horizontal - 20), 0);
                 hotkeyStatus.MaximumSize = textSize;
                 notice.MaximumSize = textSize;
-                float height = Math.Max(LogicalToDeviceUnits(153),
-                    Math.Min(LogicalToDeviceUnits(207), layout.ClientSize.Height - LogicalToDeviceUnits(490)));
+                float height = Math.Max(LogicalToDeviceUnits(184),
+                    Math.Min(LogicalToDeviceUnits(280), layout.ClientSize.Height - LogicalToDeviceUnits(424)));
                 if (heroRow.Height != height) heroRow.Height = height;
             };
+            Controls.Add(layout);
+            AddResizeGrip();
 
             voice.CheckedChanged += (sender, args) => { if (!voice.Checked) synthesizer?.SpeakAsyncCancelAll(); };
             Shown += (sender, args) =>
@@ -1054,44 +1054,47 @@ namespace Artale.Desktop
         private Panel CreateHero()
         {
             var hero = new Panel { Dock = DockStyle.Fill, Margin = new Padding(4), BackColor = Theme.Panel };
-            hero.Resize += (sender, args) =>
-            {
-                Theme.ClipCorners(hero, 14);
-                hero.Invalidate();
-            };
             hero.Paint += (sender, args) =>
             {
                 Rectangle bounds = hero.ClientRectangle;
                 if (bounds.Width == 0 || bounds.Height == 0) return;
+                int inset = LogicalToDeviceUnits(8);
+                int artLeft = bounds.Width * 55 / 100;
+                int artWidth = bounds.Width - artLeft;
+                int artCenter = artLeft + artWidth / 2;
                 using (var fill = new LinearGradientBrush(bounds, Color.FromArgb(36, 24, 39), Color.FromArgb(108, 48, 38), 12f))
                     args.Graphics.FillRectangle(fill, bounds);
                 args.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
                 using (var ring = new Pen(Color.FromArgb(36, Theme.Accent)))
                     for (int radius = 48; radius < 245; radius += 22)
-                        args.Graphics.DrawEllipse(ring, (int)(bounds.Width * .77) - radius,
+                        args.Graphics.DrawEllipse(ring, artCenter - radius,
                             bounds.Height / 2 - radius, radius * 2, radius * 2);
-                int width = portrait.Width * bounds.Height / portrait.Height;
+                if (artWidth <= 2 * inset || bounds.Height <= 2 * inset) return;
+                double scale = Math.Min((artWidth - 2 * inset) / (double)portrait.Width,
+                    (bounds.Height - 2 * inset) / (double)portrait.Height);
+                int width = (int)Math.Round(portrait.Width * scale);
+                int height = (int)Math.Round(portrait.Height * scale);
                 args.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                args.Graphics.DrawImage(portrait, (int)(bounds.Width * .77) - width / 2, 4, width, bounds.Height - 8);
+                args.Graphics.DrawImage(portrait, artCenter - width / 2, bounds.Bottom - inset - height, width, height);
             };
             var caption = Theme.Label("◆  ARTALE RAID TIMER", Theme.Accent);
             caption.BackColor = Color.Transparent;
-            caption.Location = new Point(24, 27);
             var title = Theme.Label("阿卡伊農", Theme.Text);
             title.Font = new Font("Microsoft JhengHei UI", 37, FontStyle.Bold);
             title.BackColor = Color.Transparent;
-            title.Location = new Point(19, 51);
             var help = Theme.Label("看見出招按一次，下次再按立即重啟。", Theme.Muted);
             help.BackColor = Color.Transparent;
-            help.Location = new Point(24, 132);
             hero.Controls.AddRange(new Control[] { caption, title, help });
             hero.Resize += (sender, args) =>
             {
-                int lift = hero.Height < LogicalToDeviceUnits(176) ? LogicalToDeviceUnits(10) : 0;
-                caption.Top = LogicalToDeviceUnits(27) - lift;
-                title.Top = LogicalToDeviceUnits(51) - lift;
-                help.Top = Math.Max(title.Bottom + LogicalToDeviceUnits(4),
-                    Math.Min(LogicalToDeviceUnits(132), hero.ClientSize.Height - help.Height - LogicalToDeviceUnits(12)));
+                Theme.ClipCorners(hero, LogicalToDeviceUnits(14));
+                int gap = LogicalToDeviceUnits(6);
+                int blockHeight = caption.Height + title.Height + help.Height + 2 * gap;
+                int top = Math.Max(gap, (hero.ClientSize.Height - blockHeight) / 2);
+                caption.Location = new Point(LogicalToDeviceUnits(24), top);
+                title.Location = new Point(LogicalToDeviceUnits(19), caption.Bottom + gap);
+                help.Location = new Point(LogicalToDeviceUnits(24), title.Bottom + gap);
+                hero.Invalidate();
             };
             return hero;
         }

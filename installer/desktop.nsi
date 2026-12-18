@@ -2,7 +2,7 @@ Unicode true
 !include "MUI2.nsh"
 
 !ifndef VERSION
-  !define VERSION "2.4.9"
+  !define VERSION "2.4.10"
 !endif
 !define APP "Artale Arkarium Desktop"
 !define EXE "Artale-Arkarium-Desktop.exe"
