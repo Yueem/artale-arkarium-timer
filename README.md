@@ -1,22 +1,24 @@
 # 🐉 Artale 阿卡伊農突襲計時器
 
-Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招式、主教鍋蓋和煙霧彈。按一下快捷鍵或卡片即可開始倒數，再按同一鍵會從完整秒數重新開始。
+Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招式，以及主教鍋蓋、煙霧彈、毒霧和炎靈地獄。按一下快捷鍵或卡片即可開始倒數，再按同一鍵會從完整秒數重新開始。
 
-**[⬇️ 下載 Windows 安裝檔 v2.4.11（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.11/downloads/Artale-Arkarium-Desktop-Setup-2.4.11.exe)** · [📋 發行說明](https://github.com/Yueem/artale-arkarium-timer/releases/tag/v2.4.11)
+**[⬇️ 下載 Windows 安裝檔 v2.4.12（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.12/downloads/Artale-Arkarium-Desktop-Setup-2.4.12.exe)** · [📋 發行說明](https://github.com/Yueem/artale-arkarium-timer/releases/tag/v2.4.12)
 
 需要 **Windows 10／11** 與 **.NET Framework 4.8 或更新版本**。
 
 ## 🖼️ 主視窗示意圖
 
-阿卡伊農插圖從右下方延伸至主視窗背景，計時卡片疊在插圖上方。縮放視窗時，插圖會保留原比例。
+阿卡伊農插圖從右下方延伸至主視窗背景，計時卡片疊在插圖上方。縮放視窗時，插圖會保留原比例。下圖為背景設計示意，正式版的毒霧與炎靈地獄排在第三列。
 
-[![主視窗設計示意圖，顯示阿卡伊農背景、八張招式卡片與語音提醒控制](assets/desktop-main-background-preview.png)](assets/desktop-main-background-preview.png)
+[![主視窗設計示意圖，顯示阿卡伊農背景、計時卡片與語音提醒控制](assets/desktop-main-background-preview.png)](assets/desktop-main-background-preview.png)
 
 ## 📦 安裝與快速開始
 
+安裝精靈的歡迎、選擇路徑、進度及完成頁採用阿卡伊農背景。金橘色進度條顯示實際安裝進度。
+
 1. 執行下載的 EXE，依安裝精靈選擇安裝資料夾。
 2. 在安裝完成頁可勾選「建立桌面捷徑」。完成後從捷徑或開始功能表開啟 **Artale Arkarium Desktop**。
-3. 看到 Boss 出招或隊友施放技能時，按下預設快捷鍵 `F1`–`F8`，也可以點擊對應卡片。全域快捷鍵啟用後，遊戲視窗在前景時也能操作。
+3. 看到 Boss 出招或隊友施放技能時，按下預設快捷鍵 `F1`–`F10`，也可以點擊對應卡片。全域快捷鍵啟用後，遊戲視窗在前景時也能操作。
 4. 想在遊戲旁查看倒數時，點「浮動視窗」即可開啟置頂浮窗。主視窗可縮到工作列。
 
 ## 🪟 置頂浮窗
@@ -29,7 +31,7 @@ Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招�
 
 - **選擇招式**　用主視窗卡片右上角的眼睛按鈕切換浮窗顯示。隱藏後仍會倒數、播報及接收快捷鍵。
 - **調整透明度**　用滑桿在 30% 至 100% 間調整不透明度。聚焦滑桿後也可用方向鍵調整。版型和不透明度會在關閉浮窗時儲存。
-- **移動與縮放**　用控制列的拖曳把手移動，拖曳四邊或視窗角落縮放。文字會隨可用空間調整。八張全開時，橫排最小寬度約 626 px，豎排約 210 px（Windows 顯示縮放 100%）。
+- **移動與縮放**　用控制列的拖曳把手移動，拖曳四邊或視窗角落縮放。文字會隨可用空間調整。十張全開時，橫排最小寬度約 776 px，豎排約 210 px（Windows 顯示縮放 100%）。
 - **重置或停止**　點浮窗的「操作」，即可重置全部招式或停止目前倒數。
 
 ## ⌨️ 招式快捷鍵
@@ -38,9 +40,9 @@ Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招�
 
 1. 點主視窗的「按鍵設定」。支援的按鍵會分行顯示在對話框上方。點選要修改的招式。
 2. 按下想用的完整按鍵或組合鍵，例如 `Ctrl＋Shift＋F1`。支援英數字、數字鍵盤、F 鍵、Insert、Delete、Home、End、Page Up、Page Down 和方向鍵，也可搭配 Ctrl、Alt、Shift。
-3. 按「儲存」。主視窗和浮窗會同步顯示新按鍵，下次開啟也會沿用。按「恢復預設」可回到 F1–F8。
+3. 按「儲存」。主視窗和浮窗會同步顯示新按鍵，下次開啟也會沿用。按「恢復預設」可回到 F1–F10。
 
-升級會保留已儲存的快捷鍵。如果舊設定已使用 `F8`，煙霧彈會使用下一個可用的功能鍵。
+升級會保留已儲存的快捷鍵。如果舊設定已占用新招式的預設快捷鍵，新招式會使用下一個可用的功能鍵。
 
 每個計時器招式仍須使用不同的快捷鍵。按住同一鍵只會觸發一次，放開再按即可重啟。
 
@@ -54,6 +56,8 @@ Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招�
 | `F6` | <img src="assets/skills/f6.png" alt="" width="34" height="34"> 異界的祭祀 | 180 秒 |
 | `F7` | <img src="assets/skills/f7.png" alt="" width="34" height="34"> 鍋蓋（主教 Buff） | 60 秒 |
 | `F8` | <img src="assets/skills/f8.png" alt="" width="34" height="34"> 煙霧彈 | 60 秒 |
+| `F9` | <img src="assets/skills/f9.jpg" alt="" width="34" height="34"> 毒霧 | 每格 40 秒，最多 6 格 |
+| `F10` | <img src="assets/skills/f10.jpg" alt="" width="34" height="34"> 炎靈地獄 | 15 秒 |
 
 ## 🔔 倒數提醒
 
@@ -62,8 +66,12 @@ Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招�
 | **Boss 招式 `F1`–`F6`** | 剩 10 秒播報招式名與「十秒」，剩 2 秒播報即將出招。反盾改在剩 3 秒播報「反盾停手」。 |
 | **主教鍋蓋 `F7`** | 60 秒歸零時播報「鍋蓋」。 |
 | **煙霧彈 `F8`** | 剩 10 秒播報「煙霧十秒」，剩 2 秒播報「煙霧消失」。 |
+| **毒霧 `F9`** | 每格 40 秒歸零時補回 1 格，並播報「可以釋放毒霧」。 |
+| **炎靈地獄 `F10`** | 15 秒歸零時播報「炎靈地獄」。 |
 
-- **畫面提示**　最後 10 秒反色，最後 5 秒閃爍，最後 2 秒加快。
+毒霧初始有 6 格，圖標右上角顯示剩餘可用數量。每按一次會消耗 1 格，最多 6 條倒數可以同時在一張卡片上進行。長按只記錄一次，放開後再按才會消耗下一格。
+
+- **畫面提示**　F1–F8 最後 10 秒反色，最後 5 秒閃爍，最後 2 秒加快。毒霧與炎靈地獄在歸零時提醒。
 - **語音設定**　可用「語音提醒」開關播報。按「試聽」可播放「魅惑十秒」。Windows 缺少相容的中文語音時，程式會播放提示音。
 - **下一輪倒數**　歸零後停在等待狀態，等下一次實際出招或施放，再按對應鍵開始。
 - **視窗快捷鍵**　計時器取得焦點時，按 `F12` 重置所有倒數，按 `Pause` 停止目前倒數。
@@ -81,8 +89,9 @@ Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招�
 | [desktop/TimerState.cs](desktop/TimerState.cs) | 招式秒數、剩餘時間與 10 秒提醒判定 |
 | [desktop/Hotkeys.cs](desktop/Hotkeys.cs) | 按鍵設定、組合鍵與重複檢查 |
 | [desktop/RawKeyboard.cs](desktop/RawKeyboard.cs) | Windows Raw Input 背景按鍵、組合鍵與按住防重複 |
-| [assets/skills](assets/skills) | 依 F1 至 F8 編號的招式圖示 |
+| [assets/skills](assets/skills) | 依 F1 至 F10 編號的招式圖示 |
 | [installer/desktop.nsi](installer/desktop.nsi) | NSIS 安裝、桌面捷徑與解除安裝 |
+| [installer/desktop-theme.nsh](installer/desktop-theme.nsh) | 安裝精靈的背景、色彩與進度條 |
 
 每次按鍵和點擊卡片都會呼叫同一個入口，使用同一份計時狀態更新主視窗與浮窗。
 
@@ -112,9 +121,9 @@ private void ApplyOpacity() => Opacity = transparency.Value / 100.0;
 
 ```powershell
 dotnet build desktop/Artale.Desktop.csproj -c Release
-makensis -WX -DVERSION=2.4.11 installer/desktop.nsi
+makensis -WX -DVERSION=2.4.12 installer/desktop.nsi
 ```
 
-安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.11.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
+安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.12.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
 
 <sub>玩家製作的非官方工具。角色圖示由提供的阿卡伊農圖片改製。F5、F7 與 F8 使用提供的原始圖示，外框外的灰底已清理為透明。</sub>

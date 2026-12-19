@@ -2,7 +2,7 @@ Unicode true
 !include "MUI2.nsh"
 
 !ifndef VERSION
-  !define VERSION "2.4.11"
+  !define VERSION "2.4.12"
 !endif
 !define BUILD_EXE "Artale-Arkarium-Desktop.exe"
 !ifdef PREVIEW
@@ -31,13 +31,15 @@ SetCompressor /SOLID lzma
 VIProductVersion "${VERSION}.0"
 
 !define MUI_ICON "../assets/arkarium-icon.ico"
-!define MUI_BGCOLOR "FFF3EE"
-!define MUI_TEXTCOLOR "331E2A"
-!define MUI_HEADERIMAGE
-!define MUI_HEADERIMAGE_RIGHT
-!define MUI_HEADERIMAGE_BITMAP "art/desktop-header.bmp"
+!define MUI_BGCOLOR "18111B"
+!define MUI_TEXTCOLOR "FFF0E8"
+!define MUI_HEADER_TRANSPARENT_TEXT
 !define MUI_WELCOMEFINISHPAGE_BITMAP "art/desktop-sidebar.bmp"
-!define MUI_INSTFILESPAGE_COLORS "F6E6EE 241722"
+!define MUI_INSTFILESPAGE_COLORS "F9E9E2 221923"
+!define MUI_INSTFILESPAGE_PROGRESSBAR "smooth"
+!define MUI_DIRECTORYPAGE_BGCOLOR "F8ECE8"
+!define MUI_DIRECTORYPAGE_TEXTCOLOR "2A1B29"
+!define MUI_CUSTOMFUNCTION_GUIINIT WizardThemeInit
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION OpenTimer
@@ -45,14 +47,33 @@ VIProductVersion "${VERSION}.0"
 !define MUI_FINISHPAGE_SHOWREADME
 !define MUI_FINISHPAGE_SHOWREADME_FUNCTION CreateDesktopShortcut
 !define MUI_FINISHPAGE_SHOWREADME_TEXT "$(DesktopShortcut)"
+!define MUI_WELCOMEPAGE_TITLE "$(WelcomeTitle)"
+!define MUI_WELCOMEPAGE_TEXT "$(WelcomeText)"
+!define MUI_FINISHPAGE_TITLE "$(FinishTitle)"
+!define MUI_FINISHPAGE_TEXT "$(FinishText)"
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW SkinWelcomePage
 !insertmacro MUI_PAGE_WELCOME
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW SkinDirectoryPage
 !insertmacro MUI_PAGE_DIRECTORY
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW SkinProgressPage
 !insertmacro MUI_PAGE_INSTFILES
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW SkinFinishPage
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "TradChinese"
 !insertmacro MUI_LANGUAGE "English"
+
+!include "desktop-theme.nsh"
+
+LangString WelcomeTitle ${LANG_TRADCHINESE} "安裝阿卡伊農計時器"
+LangString WelcomeTitle ${LANG_ENGLISH} "Install Arkarium Timer"
+LangString WelcomeText ${LANG_TRADCHINESE} "選擇安裝位置後，即可在 Windows 使用招式倒數、語音提醒與置頂浮窗。"
+LangString WelcomeText ${LANG_ENGLISH} "Choose where to install Arkarium Timer for Windows, with skill countdowns, voice alerts and an always-on-top overlay."
+LangString FinishTitle ${LANG_TRADCHINESE} "安裝完成"
+LangString FinishTitle ${LANG_ENGLISH} "Installation complete"
+LangString FinishText ${LANG_TRADCHINESE} "可以從開始功能表開啟計時器。也可勾選下方選項立即啟動或建立桌面捷徑。"
+LangString FinishText ${LANG_ENGLISH} "Open the timer from Start, or use the options below to launch it now or create a desktop shortcut."
 
 LangString LaunchTimer ${LANG_TRADCHINESE} "開啟阿卡伊農桌面版"
 LangString LaunchTimer ${LANG_ENGLISH} "Open the Arkarium timer"

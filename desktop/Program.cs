@@ -301,33 +301,43 @@ namespace Artale.Desktop
             int width = ClientSize.Width - 2 * inset;
             int headerWidth = width - (compact ? 0 : LogicalToDeviceUnits(38));
             var heading = new Rectangle(inset, inset, headerWidth, textHeight);
-            int keyWidth = Math.Min(headerWidth / 2, TextRenderer.MeasureText(graphics, shortcut, Font).Width + 2 * gap);
-            int titleRight = heading.Right - keyWidth - gap;
+            bool separateKey = headerWidth < LogicalToDeviceUnits(92);
+            int keyWidth = separateKey ? headerWidth : Math.Min(headerWidth / 2,
+                TextRenderer.MeasureText(graphics, shortcut, Font).Width + 2 * gap);
+            int titleRight = separateKey ? heading.Right : heading.Right - keyWidth - gap;
             int iconSize = Math.Min(textHeight, headerWidth / 4);
             int titleLeft = heading.Left;
             if (iconSize > 0)
             {
                 var icon = new Rectangle(heading.Left, heading.Top + (textHeight - iconSize) / 2, iconSize, iconSize);
                 DrawSkillIcon(graphics, icon);
-                titleLeft = icon.Right + gap;
+                int badgeSize = LogicalToDeviceUnits(compact ? 11 : 14);
+                var badge = new Rectangle(icon.Right - badgeSize / 2, heading.Top - gap, badgeSize, badgeSize);
+                using (var path = Theme.Rounded(badge, badgeSize / 2))
+                using (var fill = new SolidBrush(Color.FromArgb(28, 49, 32)))
+                using (var outline = new Pen(tone))
+                {
+                    graphics.FillPath(fill, path);
+                    graphics.DrawPath(outline, path);
+                }
+                DrawFittedText(graphics, badge, poisonMist.Available.ToString(), Font, Theme.Text, TextFormatFlags.HorizontalCenter);
+                titleLeft = badge.Right + gap;
             }
             var title = new Rectangle(titleLeft, heading.Top, Math.Max(0, titleRight - titleLeft), textHeight);
             DrawFittedText(graphics, title, skill.Name, Font, Theme.Text, TextFormatFlags.Left);
-            DrawFittedShortcut(graphics, new Rectangle(heading.Right - keyWidth, heading.Top, keyWidth, textHeight), Font, tone);
-
-            var stock = new Rectangle(inset, heading.Bottom, width, textHeight);
-            string stockText = $"庫存 {poisonMist.Available}/{PoisonMist.Capacity}";
-            DrawFittedText(graphics, stock, stockText, Font, Theme.Text, TextFormatFlags.Left);
+            var key = new Rectangle(heading.Right - keyWidth, separateKey ? heading.Bottom : heading.Top, keyWidth, textHeight);
+            DrawFittedShortcut(graphics, key, Font, tone);
 
             int columns = width >= LogicalToDeviceUnits(240) ? 6 : width >= LogicalToDeviceUnits(92) ? 3 : 2;
-            int height = Math.Max(0, ClientSize.Height - stock.Bottom - inset);
+            int timerTop = key.Bottom + gap;
+            int height = Math.Max(0, ClientSize.Height - timerTop - inset);
             var area = new Size(width, height);
             using (var fill = new SolidBrush(Color.FromArgb(34, 27, 36)))
             {
                 for (int i = 0; i < PoisonMist.Capacity; i++)
                 {
                     var slot = OverlayLayout.CardBounds(area, PoisonMist.Capacity, columns, i);
-                    slot.Offset(inset, stock.Bottom);
+                    slot.Offset(inset, timerTop);
                     slot.Inflate(-gap, -gap);
                     if (slot.Width <= 0 || slot.Height <= 0) continue;
                     using (var path = Theme.Rounded(slot, gap)) graphics.FillPath(fill, path);
