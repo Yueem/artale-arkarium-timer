@@ -107,7 +107,7 @@ namespace Artale.Desktop
         private readonly Queue<long> deadlines = new Queue<long>(MaximumCapacity);
         private bool recovered;
 
-        public PoisonMist() : base("毒霧", 40, completionSpeech: "可以釋放毒霧", flashBeforeExpiry: false) { }
+        public PoisonMist() : base("毒霧", 40, completionSpeech: "補毒霧", flashBeforeExpiry: false) { }
 
         public int Capacity { get; private set; } = MaximumCapacity;
         public int Available => Math.Max(0, Capacity - deadlines.Count);
