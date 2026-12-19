@@ -2,19 +2,19 @@
 
 Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招式，以及主教鍋蓋、煙霧彈、毒霧和炎靈地獄。按一下快捷鍵或卡片即可開始倒數，再按同一鍵會從完整秒數重新開始。
 
-**[⬇️ 下載 Windows 安裝檔 v2.4.14（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.14/downloads/Artale-Arkarium-Desktop-Setup-2.4.14.exe)** · [📋 發行說明](https://github.com/Yueem/artale-arkarium-timer/releases/tag/v2.4.14)
+**[⬇️ 下載 Windows 安裝檔 v2.4.15（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.15/downloads/Artale-Arkarium-Desktop-Setup-2.4.15.exe)** · [📋 發行說明](https://github.com/Yueem/artale-arkarium-timer/releases/tag/v2.4.15)
 
 需要 **Windows 10／11** 與 **.NET Framework 4.8 或更新版本**。
 
 ## 🖼️ 主視窗示意圖
 
-阿卡伊農插圖從右下方延伸至主視窗背景，計時卡片疊在插圖上方。縮放視窗時，插圖會保留原比例。下圖為背景設計示意，正式版的毒霧與炎靈地獄排在第三列。
+阿卡伊農插圖從右下方延伸至主視窗背景，計時卡片疊在插圖上方。縮放視窗時，插圖會保留原比例。下圖為背景設計示意，正式版第三列先顯示炎靈地獄，最後是毒霧。
 
 [![主視窗設計示意圖，顯示阿卡伊農背景、計時卡片與語音提醒控制](assets/desktop-main-background-preview.png)](assets/desktop-main-background-preview.png)
 
 ## 📦 安裝與快速開始
 
-安裝精靈的歡迎、選擇路徑、進度及完成頁採用阿卡伊農背景。金橘色進度條顯示實際安裝進度。
+安裝精靈的各頁採用阿卡伊農背景，搭配高對比文字和自繪圓角按鈕。金橘色進度條顯示實際安裝進度。
 
 1. 執行下載的 EXE。進入選擇路徑頁即可直接輸入資料夾，或按「瀏覽」選擇。
 2. 在安裝完成頁可勾選「建立桌面捷徑」。完成後從捷徑或開始功能表開啟 **Artale Arkarium Desktop**。
@@ -92,6 +92,7 @@ Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招�
 | [assets/skills](assets/skills) | 依 F1 至 F10 編號的招式圖示 |
 | [installer/desktop.nsi](installer/desktop.nsi) | NSIS 安裝、桌面捷徑與解除安裝 |
 | [installer/desktop-theme.nsh](installer/desktop-theme.nsh) | 安裝精靈的背景、色彩與進度條 |
+| [installer/theme/desktop-wizard-theme.c](installer/theme/desktop-wizard-theme.c) | 原生圓角按鈕的繪製與鍵盤焦點樣式 |
 
 每次按鍵和點擊卡片都會呼叫同一個入口，使用同一份計時狀態更新主視窗與浮窗。
 
@@ -121,9 +122,15 @@ private void ApplyOpacity() => Opacity = transparency.Value / 100.0;
 
 ```powershell
 dotnet build desktop/Artale.Desktop.csproj -c Release
-makensis -WX -DVERSION=2.4.14 installer/desktop.nsi
+makensis -WX -DVERSION=2.4.15 installer/desktop.nsi
 ```
 
-安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.14.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
+更新安裝精靈按鈕的 C 原始碼後，可用下列指令重新編譯內附的 32 位元 Windows DLL，再執行上方的 NSIS 打包指令。
+
+```powershell
+zig cc -target x86-windows-gnu -O2 -shared -s installer/theme/desktop-wizard-theme.c -o installer/art/desktop-wizard-theme.dll -lcomctl32 -lgdi32 -luser32
+```
+
+安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.15.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
 
 <sub>玩家製作的非官方工具。角色圖示由提供的阿卡伊農圖片改製。F5、F7 與 F8 使用提供的原始圖示，外框外的灰底已清理為透明。</sub>

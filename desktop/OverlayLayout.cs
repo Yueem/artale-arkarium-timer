@@ -25,7 +25,8 @@ namespace Artale.Desktop
         public static bool IsVisible(int mask, int index) => (mask & (1 << index)) != 0;
 
         public static int[] VisibleIndices(int mask) =>
-            Enumerable.Range(0, TimerState.SkillCount).Where(index => IsVisible(mask, index)).ToArray();
+            Enumerable.Range(0, TimerState.SkillCount).Where(index => IsVisible(mask, index))
+                .OrderBy(index => index == TimerState.PoisonMistIndex ? TimerState.SkillCount : index).ToArray();
 
         public static int Columns(OverlayArrangement arrangement, int count)
         {

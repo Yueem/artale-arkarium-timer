@@ -841,7 +841,7 @@ namespace Artale.Desktop
                 for (int i = 0; i < rows; i++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / rows));
                 for (int i = 0; i < tiles.Length; i++)
                 {
-                    int column = i == TimerState.FlameInfernoIndex ? columns - 1 : i % columns;
+                    int column = i == TimerState.PoisonMistIndex ? 1 : i == TimerState.FlameInfernoIndex ? 0 : i % columns;
                     grid.Controls.Add(tiles[i], column, i / columns);
                     if (i == TimerState.PoisonMistIndex) grid.SetColumnSpan(tiles[i], columns - 1);
                 }

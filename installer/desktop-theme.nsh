@@ -1,10 +1,13 @@
 Var WizardPage
 Var WizardBitmap
+Var WizardThemeLibrary
+Var WizardStyleButtonProc
+Var WizardRemoveThemeProc
 
-!macro StyleWizardButton CONTROL FOREGROUND BACKGROUND
-  Push ${CONTROL}
-  Call RoundWizardButton
-  SetCtlColors ${CONTROL} "${FOREGROUND}" "${BACKGROUND}"
+!macro StyleWizardButton CONTROL ROLE
+  ${If} $WizardStyleButtonProc != 0
+    System::Call '::$WizardStyleButtonProc(p ${CONTROL}, i ${ROLE}) i .r0 ?c'
+  ${EndIf}
 !macroend
 
 !macro PlaceWizardControl CONTROL X Y WIDTH HEIGHT
@@ -17,38 +20,27 @@ Var WizardBitmap
 
 Function WizardThemeInit
   StrCpy $WizardBitmap 0
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\desktop-wizard-theme.dll" "art/desktop-wizard-theme.dll"
+  ; Keep the native subclass code loaded until the themed controls are removed.
+  System::Call 'kernel32::LoadLibraryW(w "$PLUGINSDIR\desktop-wizard-theme.dll") p.s'
+  Pop $WizardThemeLibrary
+  StrCpy $WizardStyleButtonProc 0
+  StrCpy $WizardRemoveThemeProc 0
+  ${If} $WizardThemeLibrary != 0
+    System::Call 'kernel32::GetProcAddress(p $WizardThemeLibrary, m "StyleInstallerButton") p.s'
+    Pop $WizardStyleButtonProc
+    System::Call 'kernel32::GetProcAddress(p $WizardThemeLibrary, m "RemoveInstallerTheme") p.s'
+    Pop $WizardRemoveThemeProc
+  ${EndIf}
   SetCtlColors $HWNDPARENT "${MUI_TEXTCOLOR}" "${MUI_BGCOLOR}"
+  SetCtlColors $mui.Header.Text "FFF0E8" "${MUI_BGCOLOR}"
+  SetCtlColors $mui.Header.SubText "E6CBC8" "${MUI_BGCOLOR}"
   SetCtlColors $mui.Branding.Text "DCB9B2" "${MUI_BGCOLOR}"
   SetCtlColors $mui.Branding.Background "" "${MUI_BGCOLOR}"
-  !insertmacro StyleWizardButton $mui.Button.Next "231520" "FFBF9B"
-  !insertmacro StyleWizardButton $mui.Button.Back "261B26" "F4E8EA"
-  !insertmacro StyleWizardButton $mui.Button.Cancel "261B26" "F4E8EA"
-FunctionEnd
-
-Function RoundWizardButton
-  Pop $0
-  ${If} $0 == 0
-    Return
-  ${EndIf}
-  ; Preserve the native button, including default, pressed, focus and disabled states.
-  System::Call 'uxtheme::SetWindowTheme(p r0, w "", w "")'
-  System::Call 'user32::GetWindowLongW(p r0, i -16) i.r1'
-  IntOp $1 $1 | 0x8000 ; BS_FLAT
-  System::Call 'user32::SetWindowLongW(p r0, i -16, i r1)'
-  System::Call '*(i, i, i, i) p.r1'
-  System::Call 'user32::GetWindowRect(p r0, p r1)'
-  System::Call '*$1(i .r2, i .r3, i .r4, i .r5)'
-  System::Free $1
-  IntOp $4 $4 - $2
-  IntOp $5 $5 - $3
-  IntOp $3 $5 / 2
-  System::Call 'gdi32::CreateRoundRectRgn(i 0, i 0, i r4, i r5, i r3, i r3) p.r2'
-  ${If} $2 != 0
-    System::Call 'user32::SetWindowRgn(p r0, p r2, i 1) i.r1'
-    ${If} $1 == 0
-      System::Call 'gdi32::DeleteObject(p r2)'
-    ${EndIf}
-  ${EndIf}
+  !insertmacro StyleWizardButton $mui.Button.Next 1
+  !insertmacro StyleWizardButton $mui.Button.Back 0
+  !insertmacro StyleWizardButton $mui.Button.Cancel 0
 FunctionEnd
 
 Function DrawWizardBackdrop
@@ -82,6 +74,12 @@ Function DrawWizardBackdrop
 FunctionEnd
 
 Function .onGUIEnd
+  ${If} $WizardThemeLibrary != 0
+    ${If} $WizardRemoveThemeProc != 0
+      System::Call '::$WizardRemoveThemeProc(p $HWNDPARENT) v ?c'
+    ${EndIf}
+    System::Call 'kernel32::FreeLibrary(p $WizardThemeLibrary)'
+  ${EndIf}
   ${If} $WizardBitmap != 0
     System::Call 'gdi32::DeleteObject(p $WizardBitmap)'
   ${EndIf}
@@ -94,20 +92,20 @@ Function SkinWelcomePage
     ShowWindow $mui.WelcomePage.Image ${SW_HIDE}
     !insertmacro PlaceWizardControl $mui.WelcomePage.Title 20 42 175 28
     !insertmacro PlaceWizardControl $mui.WelcomePage.Text 22 77 149 74
-    SetCtlColors $mui.WelcomePage.Title "FFF0E8" "transparent"
-    SetCtlColors $mui.WelcomePage.Text "E6CBC8" "transparent"
+    SetCtlColors $mui.WelcomePage.Title "FFF0E8" "${MUI_BGCOLOR}"
+    SetCtlColors $mui.WelcomePage.Text "ECD6D1" "${MUI_BGCOLOR}"
   ${EndIf}
 FunctionEnd
 
 Function SkinDirectoryPage
   StrCpy $WizardPage $mui.DirectoryPage
   Call DrawWizardBackdrop
-  SetCtlColors $mui.DirectoryPage.Text "FFF0E8" "transparent"
-  SetCtlColors $mui.DirectoryPage.SpaceRequired "E6CBC8" "transparent"
-  SetCtlColors $mui.DirectoryPage.SpaceAvailable "E6CBC8" "transparent"
-  System::Call 'uxtheme::SetWindowTheme(p $mui.DirectoryPage.DirectoryBox, w "", w "")'
-  SetCtlColors $mui.DirectoryPage.DirectoryBox "FFF0E8" "transparent"
-  !insertmacro StyleWizardButton $mui.DirectoryPage.BrowseButton "261B26" "F4E8EA"
+  SetCtlColors $mui.DirectoryPage.Text "FFF0E8" "${MUI_BGCOLOR}"
+  SetCtlColors $mui.DirectoryPage.SpaceRequired "ECD6D1" "${MUI_BGCOLOR}"
+  SetCtlColors $mui.DirectoryPage.SpaceAvailable "ECD6D1" "${MUI_BGCOLOR}"
+  SetCtlColors $mui.DirectoryPage.Directory "2A1B29" "FFF2EA"
+  ShowWindow $mui.DirectoryPage.DirectoryBox ${SW_HIDE}
+  !insertmacro StyleWizardButton $mui.DirectoryPage.BrowseButton 0
   ; The path edit and browse button are native NSIS controls: show them above the frame on the first paint.
   System::Call 'user32::SetWindowPos(p $mui.DirectoryPage.Directory, p 0, i 0, i 0, i 0, i 0, i 0x53)'
   System::Call 'user32::SetWindowPos(p $mui.DirectoryPage.BrowseButton, p 0, i 0, i 0, i 0, i 0, i 0x53)'
@@ -117,8 +115,8 @@ FunctionEnd
 Function SkinProgressPage
   StrCpy $WizardPage $mui.InstFilesPage
   Call DrawWizardBackdrop
-  SetCtlColors $mui.InstFilesPage.Text "FFF0E8" "transparent"
-  !insertmacro StyleWizardButton $mui.InstFilesPage.ShowLogButton "261B26" "F4E8EA"
+  SetCtlColors $mui.InstFilesPage.Text "FFF0E8" "${MUI_BGCOLOR}"
+  !insertmacro StyleWizardButton $mui.InstFilesPage.ShowLogButton 0
 
   ; Keep the NSIS progress control linked to actual install progress and skin its native track.
   System::Call 'uxtheme::SetWindowTheme(p $mui.InstFilesPage.ProgressBar, w "", w "")'
@@ -147,15 +145,17 @@ Function SkinFinishPage
     ShowWindow $mui.FinishPage.Image ${SW_HIDE}
     !insertmacro PlaceWizardControl $mui.FinishPage.Title 20 30 170 25
     !insertmacro PlaceWizardControl $mui.FinishPage.Text 22 61 149 45
-    SetCtlColors $mui.FinishPage.Title "FFF0E8" "transparent"
-    SetCtlColors $mui.FinishPage.Text "E6CBC8" "transparent"
+    SetCtlColors $mui.FinishPage.Title "FFF0E8" "${MUI_BGCOLOR}"
+    SetCtlColors $mui.FinishPage.Text "ECD6D1" "${MUI_BGCOLOR}"
     ${If} $mui.FinishPage.Run != 0
       !insertmacro PlaceWizardControl $mui.FinishPage.Run 22 113 150 14
       SetCtlColors $mui.FinishPage.Run "FFF0E8" "241822"
+      !insertmacro StyleWizardButton $mui.FinishPage.Run 2
     ${EndIf}
     ${If} $mui.FinishPage.ShowReadme != 0
       !insertmacro PlaceWizardControl $mui.FinishPage.ShowReadme 22 134 150 14
       SetCtlColors $mui.FinishPage.ShowReadme "FFF0E8" "241822"
+      !insertmacro StyleWizardButton $mui.FinishPage.ShowReadme 2
     ${EndIf}
   ${EndIf}
 FunctionEnd
