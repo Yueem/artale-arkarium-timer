@@ -5,7 +5,7 @@ using System.Windows.Forms;
 
 namespace Artale.Desktop
 {
-    internal sealed class OverlayMenuColors : ProfessionalColorTable
+    internal sealed class MenuColors : ProfessionalColorTable
     {
         private static readonly Color Border = Color.FromArgb(104, 71, 94);
         private static readonly Color Selected = Color.FromArgb(78, 49, 67);

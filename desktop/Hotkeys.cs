@@ -76,11 +76,11 @@ namespace Artale.Desktop
     {
         public readonly Keys[] Bindings;
         private readonly Button[] buttons;
-        private readonly ComboBox poisonMistCapacity = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+        private readonly Button capacityButton;
         private readonly Label feedback = Theme.Label("", Theme.Accent);
         private Font bindingFont;
         private int capturing = -1;
-        public int PoisonMistCapacity => (int)poisonMistCapacity.SelectedItem;
+        public int PoisonMistCapacity { get; private set; }
 
         public HotkeyDialog(Skill[] skills, Keys[] bindings, int capacity)
         {
@@ -96,6 +96,8 @@ namespace Artale.Desktop
             BackColor = Theme.Background;
             ForeColor = Theme.Text;
             Font = new Font("Microsoft JhengHei UI", 10);
+            PoisonMistCapacity = capacity;
+            capacityButton = CreateCapacityButton();
 
             var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(17), ColumnCount = 1, RowCount = 4 };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -149,25 +151,7 @@ namespace Artale.Desktop
                     poisonRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
                     button.Margin = new Padding(0, 1, 4, 3);
                     poisonRow.Controls.Add(button, 0, 0);
-                    poisonMistCapacity.AccessibleName = "毒霧庫存上限";
-                    poisonMistCapacity.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-                    poisonMistCapacity.Margin = new Padding(0);
-                    poisonMistCapacity.FlatStyle = FlatStyle.Flat;
-                    poisonMistCapacity.BackColor = Theme.Panel;
-                    poisonMistCapacity.ForeColor = Theme.Text;
-                    var capacityHint = new ToolTip();
-                    capacityHint.SetToolTip(poisonMistCapacity, "選擇毒霧庫存上限（1–6 個）");
-                    poisonMistCapacity.Disposed += (sender, args) => capacityHint.Dispose();
-                    for (int i = PoisonMist.MinimumCapacity; i <= PoisonMist.MaximumCapacity; i++) poisonMistCapacity.Items.Add(i);
-                    poisonMistCapacity.SelectedItem = capacity;
-                    poisonMistCapacity.Enter += (sender, args) =>
-                    {
-                        if (capturing < 0) return;
-                        capturing = -1;
-                        feedback.Text = "";
-                        ShowBindings();
-                    };
-                    poisonRow.Controls.Add(poisonMistCapacity, 1, 0);
+                    poisonRow.Controls.Add(capacityButton, 1, 0);
                     rows.Controls.Add(poisonRow, column + 1, row);
                 }
                 else rows.Controls.Add(button, column + 1, row);
@@ -197,7 +181,7 @@ namespace Artale.Desktop
             actions.Controls.Add(Theme.Button("恢復預設", () =>
             {
                 Array.Copy(Hotkeys.Defaults(), Bindings, Bindings.Length);
-                poisonMistCapacity.SelectedItem = PoisonMist.MaximumCapacity;
+                SetPoisonMistCapacity(PoisonMist.MaximumCapacity);
                 capturing = -1;
                 feedback.Text = "";
                 ShowBindings();
@@ -206,6 +190,66 @@ namespace Artale.Desktop
             rows.SizeChanged += (sender, args) => FitBindingRows(rows, skills, rowCount);
             Controls.Add(layout);
             ShowBindings();
+        }
+
+        private Button CreateCapacityButton()
+        {
+            var menu = Theme.CreateMenu();
+            menu.ShowImageMargin = false;
+            menu.ShowCheckMargin = true;
+            Button selector = null;
+            void OpenMenu()
+            {
+                foreach (ToolStripMenuItem entry in menu.Items)
+                {
+                    entry.Checked = (int)entry.Tag == PoisonMistCapacity;
+                    entry.ForeColor = entry.Checked ? Theme.Accent : Theme.Text;
+                }
+                menu.Font = selector.Font;
+                menu.Show(selector, new Point(0, selector.Height), ToolStripDropDownDirection.BelowRight);
+            }
+            selector = Theme.Button($"{PoisonMistCapacity} ▾", OpenMenu);
+            selector.AutoSize = false;
+            selector.Dock = DockStyle.Fill;
+            selector.Margin = new Padding(0, 1, 0, 3);
+            selector.Padding = new Padding(0);
+            selector.ForeColor = Theme.Accent;
+            selector.AccessibleName = "毒霧庫存上限";
+            selector.AccessibleDescription = $"目前 {PoisonMistCapacity} 個";
+            selector.Enter += (sender, args) =>
+            {
+                if (capturing < 0) return;
+                capturing = -1;
+                feedback.Text = "";
+                ShowBindings();
+            };
+            selector.PreviewKeyDown += (sender, args) =>
+            {
+                if (args.KeyCode == Keys.Down) args.IsInputKey = true;
+            };
+            selector.KeyDown += (sender, args) =>
+            {
+                if (args.KeyCode != Keys.Down) return;
+                args.SuppressKeyPress = true;
+                OpenMenu();
+            };
+            for (int i = PoisonMist.MinimumCapacity; i <= PoisonMist.MaximumCapacity; i++)
+            {
+                var option = new ToolStripMenuItem($"{i} 個") { Tag = i };
+                option.Click += (sender, args) => SetPoisonMistCapacity((int)option.Tag);
+                menu.Items.Add(option);
+            }
+            var hint = new ToolTip();
+            hint.SetToolTip(selector, "選擇毒霧庫存上限（1–6 個）");
+            selector.Disposed += (sender, args) => { hint.Dispose(); menu.Dispose(); };
+            return selector;
+        }
+
+        private void SetPoisonMistCapacity(int capacity)
+        {
+            PoisonMistCapacity = capacity;
+            capacityButton.Text = $"{capacity} ▾";
+            capacityButton.AccessibleDescription = $"目前 {capacity} 個";
         }
 
         private void FitBindingRows(TableLayoutPanel rows, Skill[] skills, int rowCount)

@@ -83,6 +83,12 @@ namespace Artale.Desktop
             Text = text, ForeColor = color, AutoSize = true, Margin = new Padding(0, 4, 8, 4)
         };
 
+        public static ContextMenuStrip CreateMenu() => new ContextMenuStrip
+        {
+            Renderer = new ToolStripProfessionalRenderer(new MenuColors()),
+            ForeColor = Text
+        };
+
         public static Image LoadPortrait()
         {
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("ArkariumPortrait"))
@@ -907,12 +913,6 @@ namespace Artale.Desktop
         private float toolbarScale;
         private Size toolbarReference;
 
-        private static ContextMenuStrip CreateMenu() => new ContextMenuStrip
-        {
-            Renderer = new ToolStripProfessionalRenderer(new OverlayMenuColors()),
-            ForeColor = Theme.Text
-        };
-
         public OverlayWindow(TimerState state, MainWindow main) : base(state, main, true)
         {
             this.main = main;
@@ -929,7 +929,7 @@ namespace Artale.Desktop
             grid = new Panel();
             layout.Controls.Add(grid);
 
-            var layoutMenu = CreateMenu();
+            var layoutMenu = Theme.CreateMenu();
             layoutButton = Theme.Button(ArrangementNames[(int)arrangement] + " ▾", () =>
                 layoutMenu.Show(layoutButton, new Point(0, layoutButton.Height)));
             layoutButton.AccessibleName = "浮窗排版";
@@ -954,7 +954,7 @@ namespace Artale.Desktop
             hint.SetToolTip(transparency, "浮窗不透明度（30%–100%）");
             hint.SetToolTip(layoutButton, "切換橫排、豎排或雙欄");
             toolbar.Disposed += (sender, args) => { hint.Dispose(); layoutMenu.Dispose(); };
-            var menu = CreateMenu();
+            var menu = Theme.CreateMenu();
             menu.Items.Add("全部重置（F12）", null, (sender, args) => main.Reset());
             menu.Items.Add("停止（Pause）", null, (sender, args) => main.Stop());
             actions = Theme.Button("操作", () => menu.Show(actions, new Point(0, actions.Height)));

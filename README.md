@@ -2,7 +2,7 @@
 
 Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招式，以及主教鍋蓋、煙霧彈、毒霧和炎靈地獄。按一下快捷鍵或卡片即可開始倒數，再按同一鍵會從完整秒數重新開始。
 
-**[⬇️ 下載 Windows 安裝檔 v2.4.16（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.16/downloads/Artale-Arkarium-Desktop-Setup-2.4.16.exe)** · [📋 發行說明](https://github.com/Yueem/artale-arkarium-timer/releases/tag/v2.4.16)
+**[⬇️ 下載 Windows 安裝檔 v2.4.17（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.17/downloads/Artale-Arkarium-Desktop-Setup-2.4.17.exe)** · [📋 發行說明](https://github.com/Yueem/artale-arkarium-timer/releases/tag/v2.4.17)
 
 需要 **Windows 10／11** 與 **.NET Framework 4.8 或更新版本**。
 
@@ -69,7 +69,7 @@ Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招�
 | **毒霧 `F9`** | 每格 40 秒歸零時補回 1 格，並播報「可以釋放毒霧」。 |
 | **炎靈地獄 `F10`** | 15 秒歸零時播報「炎靈地獄」。 |
 
-在「按鍵設定」中，可用毒霧快捷鍵右側的下拉選單將庫存上限設為 1–6 格，預設 6 格。圖標右上角顯示剩餘可用數量。每按一次會消耗 1 格並開始獨立倒數，長按只記錄一次。調低上限時，已開始的倒數會繼續，等到有可用庫存才可再新增倒數。
+在「按鍵設定」中，可用毒霧快捷鍵右側的下拉選單將庫存上限設為 1–6 格，預設 6 格，深色下拉選單會以勾選與暖色文字標示目前的數量。圖標右上角顯示剩餘可用數量。每按一次會消耗 1 格並開始獨立倒數，長按只記錄一次。調低上限時，已開始的倒數會繼續，等到有可用庫存才可再新增倒數。
 
 - **畫面提示**　F1–F8 最後 10 秒反色，最後 5 秒閃爍，最後 2 秒加快。毒霧與炎靈地獄在歸零時提醒。
 - **語音設定**　可用「語音提醒」開關播報。按「試聽」可播放「魅惑十秒」。Windows 缺少相容的中文語音時，程式會播放提示音。
@@ -122,7 +122,7 @@ private void ApplyOpacity() => Opacity = transparency.Value / 100.0;
 
 ```powershell
 dotnet build desktop/Artale.Desktop.csproj -c Release
-makensis -WX -DVERSION=2.4.16 installer/desktop.nsi
+makensis -WX -DVERSION=2.4.17 installer/desktop.nsi
 ```
 
 更新安裝精靈按鈕的 C 原始碼後，可用下列指令重新編譯內附的 32 位元 Windows DLL，再執行上方的 NSIS 打包指令。
@@ -131,6 +131,6 @@ makensis -WX -DVERSION=2.4.16 installer/desktop.nsi
 zig cc -target x86-windows-gnu -O2 -shared -s installer/theme/desktop-wizard-theme.c -o installer/art/desktop-wizard-theme.dll -lcomctl32 -lgdi32 -luser32
 ```
 
-安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.16.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
+安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.17.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
 
 <sub>玩家製作的非官方工具。角色圖示由提供的阿卡伊農圖片改製。F5、F7 與 F8 使用提供的原始圖示，外框外的灰底已清理為透明。</sub>
