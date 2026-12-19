@@ -89,7 +89,7 @@ namespace Artale.Desktop
             MaximizeBox = false;
             MinimizeBox = false;
             ShowInTaskbar = false;
-            ClientSize = new Size(490, 550);
+            ClientSize = new Size(650, 360);
             AutoScaleMode = AutoScaleMode.Dpi;
             BackColor = Theme.Background;
             ForeColor = Theme.Text;
@@ -108,21 +108,27 @@ namespace Artale.Desktop
                 new Size(Math.Max(1, layout.ClientSize.Width - layout.Padding.Horizontal), 0);
 
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            int rowCount = (skills.Length + 1) / 2;
             var rows = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                Margin = new Padding(0), ColumnCount = 2, RowCount = skills.Length
+                Margin = new Padding(0), ColumnCount = 5, RowCount = rowCount
             };
-            rows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
-            rows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
+            rows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24));
+            rows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 26));
+            rows.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 20));
+            rows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24));
+            rows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 26));
+            for (int i = 0; i < rowCount; i++) rows.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / rowCount));
             layout.Controls.Add(rows, 0, 1);
             buttons = skills.Select((skill, index) =>
             {
-                rows.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / skills.Length));
+                int column = index < rowCount ? 0 : 3;
+                int row = index % rowCount;
                 var name = Theme.Label(skill.Name, Theme.Text);
                 name.Anchor = AnchorStyles.Left;
                 name.Margin = new Padding(0, 0, 8, 0);
-                rows.Controls.Add(name, 0, index);
+                rows.Controls.Add(name, column, row);
                 var button = Theme.Button("", () =>
                 {
                     capturing = index;
@@ -133,7 +139,7 @@ namespace Artale.Desktop
                 button.Padding = new Padding(8, 0, 8, 0);
                 button.Margin = new Padding(0, 1, 0, 3);
                 button.Dock = DockStyle.Fill;
-                rows.Controls.Add(button, 1, index);
+                rows.Controls.Add(button, column + 1, row);
                 return button;
             }).ToArray();
 
@@ -165,20 +171,26 @@ namespace Artale.Desktop
                 ShowBindings();
             }));
             layout.Controls.Add(actions, 0, 3);
-            rows.SizeChanged += (sender, args) => FitBindingRows(rows, skills.Length);
+            rows.SizeChanged += (sender, args) => FitBindingRows(rows, skills, rowCount);
             Controls.Add(layout);
             ShowBindings();
         }
 
-        private void FitBindingRows(TableLayoutPanel rows, int count)
+        private void FitBindingRows(TableLayoutPanel rows, Skill[] skills, int rowCount)
         {
-            if (count == 0 || rows.ClientSize.Height <= 0) return;
-            int available = Math.Max(1, rows.ClientSize.Height / count - LogicalToDeviceUnits(8));
-            float height;
-            using (var graphics = rows.CreateGraphics()) height = Font.GetHeight(graphics);
-
-            float points = Math.Max(4.5f, Math.Min(Font.SizeInPoints,
-                (float)Math.Floor(Font.SizeInPoints * available / height * 2) / 2));
+            if (rowCount == 0 || rows.ClientSize.Height <= 0) return;
+            int availableHeight = Math.Max(1, rows.ClientSize.Height / rowCount - LogicalToDeviceUnits(8));
+            int availableWidth = Math.Max(1, rows.ClientSize.Width - LogicalToDeviceUnits(20));
+            float scale;
+            using (var graphics = rows.CreateGraphics())
+            {
+                int nameWidth = skills.Max(skill => TextRenderer.MeasureText(graphics, skill.Name, Font).Width);
+                int keyWidth = TextRenderer.MeasureText(graphics, "Ctrl+Alt+Shift+Num 9", Font).Width;
+                float nameScale = (availableWidth * .24f - LogicalToDeviceUnits(8)) / nameWidth;
+                float keyScale = (availableWidth * .26f - LogicalToDeviceUnits(16)) / keyWidth;
+                scale = Math.Min(availableHeight / Font.GetHeight(graphics), Math.Min(nameScale, keyScale));
+            }
+            float points = Math.Max(4.5f, Math.Min(Font.SizeInPoints, (float)Math.Floor(Font.SizeInPoints * scale * 2) / 2));
             if (bindingFont != null && bindingFont.SizeInPoints == points) return;
 
             var previous = bindingFont;
@@ -191,7 +203,9 @@ namespace Artale.Desktop
         {
             var workArea = Screen.FromControl(this).WorkingArea;
             Height = Math.Min(Height, workArea.Height);
+            Width = Math.Min(Width, workArea.Width);
             Top = Math.Max(workArea.Top, Math.Min(Top, workArea.Bottom - Height));
+            Left = Math.Max(workArea.Left, Math.Min(Left, workArea.Right - Width));
             base.OnShown(e);
         }
 

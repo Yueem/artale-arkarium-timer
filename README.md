@@ -2,7 +2,7 @@
 
 Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招式，以及主教鍋蓋、煙霧彈、毒霧和炎靈地獄。按一下快捷鍵或卡片即可開始倒數，再按同一鍵會從完整秒數重新開始。
 
-**[⬇️ 下載 Windows 安裝檔 v2.4.13（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.13/downloads/Artale-Arkarium-Desktop-Setup-2.4.13.exe)** · [📋 發行說明](https://github.com/Yueem/artale-arkarium-timer/releases/tag/v2.4.13)
+**[⬇️ 下載 Windows 安裝檔 v2.4.14（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.14/downloads/Artale-Arkarium-Desktop-Setup-2.4.14.exe)** · [📋 發行說明](https://github.com/Yueem/artale-arkarium-timer/releases/tag/v2.4.14)
 
 需要 **Windows 10／11** 與 **.NET Framework 4.8 或更新版本**。
 
@@ -38,7 +38,7 @@ Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招�
 
 計時器與遊戲可共用同一個按鍵。例如把遊戲的煙霧彈和計時器的煙霧彈都設成 `C`，在遊戲中按 `C` 就會同時送出遊戲指令和啟動倒數。計時器以按鍵時間開始計時。
 
-1. 點主視窗的「按鍵設定」。上方以較小字級說明支援的按鍵，十個招式排列在同一畫面。點選要修改的招式。
+1. 點主視窗的「按鍵設定」。上方以兩行小字說明按鍵設定。左欄顯示 F1–F5，右欄顯示 F6–F10，十個招式可在同一畫面查看。點選要修改的招式。
 2. 按下想用的完整按鍵或組合鍵，例如 `Ctrl＋Shift＋F1`。支援英數字、數字鍵盤、F 鍵、Insert、Delete、Home、End、Page Up、Page Down 和方向鍵，也可搭配 Ctrl、Alt、Shift。
 3. 按「儲存」。主視窗和浮窗會同步顯示新按鍵，下次開啟也會沿用。按「恢復預設」可回到 F1–F10。
 
@@ -52,7 +52,7 @@ Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招�
 | `F2` | <img src="assets/skills/f2.png" alt="" width="34" height="34"> 閃電 | 30 秒 |
 | `F3` | <img src="assets/skills/f3.png" alt="" width="34" height="34"> 白蛇 | 150 秒 |
 | `F4` | <img src="assets/skills/f4.png" alt="" width="34" height="34"> 反盾停手 | 110 秒 |
-| `F5` | <img src="assets/skills/f5.png" alt="" width="34" height="34"> 活屍（聖盾釋放） | 120 秒 |
+| `F5` | <img src="assets/skills/f5.png" alt="" width="34" height="34"> 活屍 | 120 秒 |
 | `F6` | <img src="assets/skills/f6.png" alt="" width="34" height="34"> 異界的祭祀 | 180 秒 |
 | `F7` | <img src="assets/skills/f7.png" alt="" width="34" height="34"> 鍋蓋（主教 Buff） | 60 秒 |
 | `F8` | <img src="assets/skills/f8.png" alt="" width="34" height="34"> 煙霧彈 | 60 秒 |
@@ -121,9 +121,9 @@ private void ApplyOpacity() => Opacity = transparency.Value / 100.0;
 
 ```powershell
 dotnet build desktop/Artale.Desktop.csproj -c Release
-makensis -WX -DVERSION=2.4.13 installer/desktop.nsi
+makensis -WX -DVERSION=2.4.14 installer/desktop.nsi
 ```
 
-安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.13.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
+安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.14.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
 
 <sub>玩家製作的非官方工具。角色圖示由提供的阿卡伊農圖片改製。F5、F7 與 F8 使用提供的原始圖示，外框外的灰底已清理為透明。</sub>
