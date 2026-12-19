@@ -872,6 +872,7 @@ namespace Artale.Desktop
 
         protected override bool ProcessCmdKey(ref Message message, Keys key)
         {
+            key = Hotkeys.NormalizeMessageKey(key, message.LParam);
             int index = Controller.SkillForShortcut(key);
             if (index >= 0)
             {

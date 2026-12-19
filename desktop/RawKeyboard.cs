@@ -17,9 +17,10 @@ namespace Artale.Desktop
         private const uint Remove = 0x0001;
         private const ushort Break = 0x0001;
         private const ushort Extended = 0x0002;
+        private const ushort ExtendedE1 = 0x0004;
         private const ushort KeyboardOverrun = 0x00FF;
 
-        private readonly HashSet<(IntPtr Device, Keys Key)> pressed = new HashSet<(IntPtr, Keys)>();
+        private readonly Dictionary<(IntPtr Device, int Scan), Keys> pressed = new Dictionary<(IntPtr, int), Keys>();
 
         public bool Enabled { get; private set; }
 
@@ -68,8 +69,8 @@ namespace Artale.Desktop
             if (received == uint.MaxValue || data.Header.Type != 1 || data.VirtualKey >= 255 ||
                 data.ScanCode == KeyboardOverrun) return Keys.None;
 
-            Keys key = (Keys)data.VirtualKey;
             bool extended = (data.Flags & Extended) != 0;
+            Keys key = Hotkeys.NormalizeDelete((Keys)data.VirtualKey, data.ScanCode, extended);
             switch (key)
             {
                 case Keys.ShiftKey:
@@ -80,13 +81,19 @@ namespace Artale.Desktop
                 case Keys.ControlKey: key = extended ? Keys.RControlKey : Keys.LControlKey; break;
                 case Keys.Menu: key = extended ? Keys.RMenu : Keys.LMenu; break;
             }
-            var physicalKey = (data.Header.Device, key);
+            // The dedicated Delete key and keypad Del can share a virtual key, even though they are separate keys.
+            int scan = data.ScanCode != 0
+                ? data.ScanCode | ((data.Flags & (Extended | ExtendedE1)) << 16)
+                : 0x100000 | (int)key;
+            var physicalKey = (data.Header.Device, scan);
             if ((data.Flags & Break) != 0)
             {
                 pressed.Remove(physicalKey);
                 return Keys.None;
             }
-            if (!pressed.Add(physicalKey) || !Hotkeys.IsSupported(key) || IsDown(Keys.LWin, Keys.RWin)) return Keys.None;
+            if (pressed.ContainsKey(physicalKey)) return Keys.None;
+            pressed.Add(physicalKey, key);
+            if (!Hotkeys.IsSupported(key) || IsDown(Keys.LWin, Keys.RWin)) return Keys.None;
 
             if (IsDown(Keys.LShiftKey, Keys.RShiftKey)) key |= Keys.Shift;
             if (IsDown(Keys.LControlKey, Keys.RControlKey)) key |= Keys.Control;
@@ -96,10 +103,11 @@ namespace Artale.Desktop
 
         public void DeviceChanged(IntPtr change, IntPtr device)
         {
-            if (change.ToInt64() == DeviceRemoved) pressed.RemoveWhere(item => item.Device == device);
+            if (change.ToInt64() != DeviceRemoved) return;
+            foreach (var key in pressed.Keys.Where(key => key.Device == device).ToArray()) pressed.Remove(key);
         }
 
-        private bool IsDown(Keys left, Keys right) => pressed.Any(item => item.Key == left || item.Key == right);
+        private bool IsDown(Keys left, Keys right) => pressed.Values.Any(key => key == left || key == right);
 
         public void Dispose()
         {

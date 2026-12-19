@@ -18,7 +18,16 @@ namespace Artale.Desktop
 
             return (key >= Keys.A && key <= Keys.Z) || (key >= Keys.D0 && key <= Keys.D9) ||
                 (key >= Keys.NumPad0 && key <= Keys.NumPad9) || (key >= Keys.F1 && key <= Keys.F24) ||
-                key == Keys.Insert || key == Keys.Delete || (key >= Keys.PageUp && key <= Keys.Down);
+                key == Keys.Insert || key == Keys.Delete || key == Keys.Decimal || (key >= Keys.PageUp && key <= Keys.Down);
+        }
+
+        public static Keys NormalizeDelete(Keys key, int scanCode, bool extended) =>
+            extended && scanCode == 0x53 ? (key & Keys.Modifiers) | Keys.Delete : key;
+
+        public static Keys NormalizeMessageKey(Keys key, IntPtr messageFlags)
+        {
+            long flags = messageFlags.ToInt64();
+            return NormalizeDelete(key, (int)((flags >> 16) & 0xff), (flags & (1L << 24)) != 0);
         }
 
         public static bool HasConflict(Keys[] bindings) => bindings.Distinct().Count() != bindings.Length;
@@ -61,6 +70,7 @@ namespace Artale.Desktop
             {
                 case Keys.Insert: name = "Ins"; break;
                 case Keys.Delete: name = "Del"; break;
+                case Keys.Decimal: name = "Num ."; break;
                 case Keys.PageUp: name = "PgUp"; break;
                 case Keys.PageDown: name = "PgDn"; break;
             }
@@ -72,8 +82,10 @@ namespace Artale.Desktop
         }
     }
 
-    internal sealed class HotkeyDialog : Form
+    internal sealed class HotkeyDialog : Form, IMessageFilter
     {
+        private const int KeyDownMessage = 0x0100;
+        private const int SystemKeyDownMessage = 0x0104;
         public readonly Keys[] Bindings;
         private readonly Button[] buttons;
         private readonly Button capacityButton;
@@ -282,6 +294,7 @@ namespace Artale.Desktop
             Width = Math.Min(Width, workArea.Width);
             Top = Math.Max(workArea.Top, Math.Min(Top, workArea.Bottom - Height));
             Left = Math.Max(workArea.Left, Math.Min(Left, workArea.Right - Width));
+            Application.AddMessageFilter(this);
             base.OnShown(e);
         }
 
@@ -296,13 +309,20 @@ namespace Artale.Desktop
 
         protected override void Dispose(bool disposing)
         {
+            if (disposing) Application.RemoveMessageFilter(this);
             base.Dispose(disposing);
             if (disposing) bindingFont?.Dispose();
         }
 
-        protected override bool ProcessCmdKey(ref Message message, Keys keyData)
+        bool IMessageFilter.PreFilterMessage(ref Message message)
         {
-            if (capturing < 0) return base.ProcessCmdKey(ref message, keyData);
+            if (capturing < 0 || !ContainsFocus || (message.Msg != KeyDownMessage && message.Msg != SystemKeyDownMessage))
+                return false;
+            var target = Control.FromChildHandle(message.HWnd);
+            if (target == null || (target != this && !Contains(target))) return false;
+
+            // Capture before focused controls can classify Delete as input or consume it as a command.
+            var keyData = Hotkeys.NormalizeMessageKey((Keys)message.WParam.ToInt32() | ModifierKeys, message.LParam);
             if (keyData == Keys.Escape)
             {
                 capturing = -1;
