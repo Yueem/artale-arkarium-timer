@@ -3,7 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
-    <Version>2.4.12</Version>
+    <Version>2.4.13</Version>
     <DefineConstants Condition="'$(ArtalePreview)' == 'true'">$(DefineConstants);ARTALE_PREVIEW</DefineConstants>
     <AssemblyName>Artale-Arkarium-Desktop</AssemblyName>
     <ApplicationIcon>../assets/arkarium-icon.ico</ApplicationIcon>

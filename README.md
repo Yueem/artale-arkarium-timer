@@ -2,7 +2,7 @@
 
 Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招式，以及主教鍋蓋、煙霧彈、毒霧和炎靈地獄。按一下快捷鍵或卡片即可開始倒數，再按同一鍵會從完整秒數重新開始。
 
-**[⬇️ 下載 Windows 安裝檔 v2.4.12（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.12/downloads/Artale-Arkarium-Desktop-Setup-2.4.12.exe)** · [📋 發行說明](https://github.com/Yueem/artale-arkarium-timer/releases/tag/v2.4.12)
+**[⬇️ 下載 Windows 安裝檔 v2.4.13（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.13/downloads/Artale-Arkarium-Desktop-Setup-2.4.13.exe)** · [📋 發行說明](https://github.com/Yueem/artale-arkarium-timer/releases/tag/v2.4.13)
 
 需要 **Windows 10／11** 與 **.NET Framework 4.8 或更新版本**。
 
@@ -16,7 +16,7 @@ Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招�
 
 安裝精靈的歡迎、選擇路徑、進度及完成頁採用阿卡伊農背景。金橘色進度條顯示實際安裝進度。
 
-1. 執行下載的 EXE，依安裝精靈選擇安裝資料夾。
+1. 執行下載的 EXE。進入選擇路徑頁即可直接輸入資料夾，或按「瀏覽」選擇。
 2. 在安裝完成頁可勾選「建立桌面捷徑」。完成後從捷徑或開始功能表開啟 **Artale Arkarium Desktop**。
 3. 看到 Boss 出招或隊友施放技能時，按下預設快捷鍵 `F1`–`F10`，也可以點擊對應卡片。全域快捷鍵啟用後，遊戲視窗在前景時也能操作。
 4. 想在遊戲旁查看倒數時，點「浮動視窗」即可開啟置頂浮窗。主視窗可縮到工作列。
@@ -38,7 +38,7 @@ Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招�
 
 計時器與遊戲可共用同一個按鍵。例如把遊戲的煙霧彈和計時器的煙霧彈都設成 `C`，在遊戲中按 `C` 就會同時送出遊戲指令和啟動倒數。計時器以按鍵時間開始計時。
 
-1. 點主視窗的「按鍵設定」。支援的按鍵會分行顯示在對話框上方。點選要修改的招式。
+1. 點主視窗的「按鍵設定」。上方以較小字級說明支援的按鍵，十個招式排列在同一畫面。點選要修改的招式。
 2. 按下想用的完整按鍵或組合鍵，例如 `Ctrl＋Shift＋F1`。支援英數字、數字鍵盤、F 鍵、Insert、Delete、Home、End、Page Up、Page Down 和方向鍵，也可搭配 Ctrl、Alt、Shift。
 3. 按「儲存」。主視窗和浮窗會同步顯示新按鍵，下次開啟也會沿用。按「恢復預設」可回到 F1–F10。
 
@@ -121,9 +121,9 @@ private void ApplyOpacity() => Opacity = transparency.Value / 100.0;
 
 ```powershell
 dotnet build desktop/Artale.Desktop.csproj -c Release
-makensis -WX -DVERSION=2.4.12 installer/desktop.nsi
+makensis -WX -DVERSION=2.4.13 installer/desktop.nsi
 ```
 
-安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.12.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
+安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.13.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
 
 <sub>玩家製作的非官方工具。角色圖示由提供的阿卡伊農圖片改製。F5、F7 與 F8 使用提供的原始圖示，外框外的灰底已清理為透明。</sub>

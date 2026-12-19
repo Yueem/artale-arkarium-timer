@@ -77,6 +77,7 @@ namespace Artale.Desktop
         public readonly Keys[] Bindings;
         private readonly Button[] buttons;
         private readonly Label feedback = Theme.Label("", Theme.Accent);
+        private Font bindingFont;
         private int capturing = -1;
 
         public HotkeyDialog(Skill[] skills, Keys[] bindings)
@@ -88,38 +89,56 @@ namespace Artale.Desktop
             MaximizeBox = false;
             MinimizeBox = false;
             ShowInTaskbar = false;
-            ClientSize = new Size(470, 475);
+            ClientSize = new Size(490, 550);
             AutoScaleMode = AutoScaleMode.Dpi;
             BackColor = Theme.Background;
             ForeColor = Theme.Text;
             Font = new Font("Microsoft JhengHei UI", 10);
 
-            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(17), ColumnCount = 2, RowCount = skills.Length + 3 };
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
+            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(17), ColumnCount = 1, RowCount = 4 };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            var intro = Theme.Label("全域快捷鍵可與遊戲共用，可搭配 Ctrl、Alt、Shift。\n支援英數字、F 鍵、數字鍵盤、Ins、Del、Home、End。\n也支援方向鍵及 Page Up、Page Down。", Theme.Muted);
-            intro.Margin = new Padding(0, 4, 0, 10);
+            var intro = Theme.Label("快捷鍵可與遊戲共用，支援 Ctrl、Alt、Shift 組合鍵。\n可選英數字、F 鍵、數字鍵盤、方向鍵與編輯鍵。", Theme.Muted);
+            var introFont = new Font(Font.FontFamily, 8.5f);
+            intro.Font = introFont;
+            intro.Disposed += (sender, args) => introFont.Dispose();
+            intro.Margin = new Padding(0, 2, 0, 8);
             layout.Controls.Add(intro, 0, 0);
-            layout.SetColumnSpan(intro, 2);
+            layout.ClientSizeChanged += (sender, args) => intro.MaximumSize =
+                new Size(Math.Max(1, layout.ClientSize.Width - layout.Padding.Horizontal), 0);
+
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            var rows = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(0), ColumnCount = 2, RowCount = skills.Length
+            };
+            rows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
+            rows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
+            layout.Controls.Add(rows, 0, 1);
             buttons = skills.Select((skill, index) =>
             {
-                layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / skills.Length));
-                layout.Controls.Add(Theme.Label(skill.Name, Theme.Text), 0, index + 1);
+                rows.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / skills.Length));
+                var name = Theme.Label(skill.Name, Theme.Text);
+                name.Anchor = AnchorStyles.Left;
+                name.Margin = new Padding(0, 0, 8, 0);
+                rows.Controls.Add(name, 0, index);
                 var button = Theme.Button("", () =>
                 {
                     capturing = index;
                     feedback.Text = "請按新快捷鍵。Esc 取消這次輸入。";
                     ShowBindings();
                 });
+                button.AutoSize = false;
+                button.Padding = new Padding(8, 0, 8, 0);
+                button.Margin = new Padding(0, 1, 0, 3);
                 button.Dock = DockStyle.Fill;
-                layout.Controls.Add(button, 1, index + 1);
+                rows.Controls.Add(button, 1, index);
                 return button;
             }).ToArray();
 
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 47));
-            layout.Controls.Add(feedback, 0, skills.Length + 1);
-            layout.SetColumnSpan(feedback, 2);
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 35));
+            layout.Controls.Add(feedback, 0, 2);
 
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
             var actions = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, WrapContents = false };
@@ -145,16 +164,50 @@ namespace Artale.Desktop
                 feedback.Text = "";
                 ShowBindings();
             }));
-            layout.Controls.Add(actions, 0, skills.Length + 2);
-            layout.SetColumnSpan(actions, 2);
+            layout.Controls.Add(actions, 0, 3);
+            rows.SizeChanged += (sender, args) => FitBindingRows(rows, skills.Length);
             Controls.Add(layout);
             ShowBindings();
+        }
+
+        private void FitBindingRows(TableLayoutPanel rows, int count)
+        {
+            if (count == 0 || rows.ClientSize.Height <= 0) return;
+            int available = Math.Max(1, rows.ClientSize.Height / count - LogicalToDeviceUnits(8));
+            float height;
+            using (var graphics = rows.CreateGraphics()) height = Font.GetHeight(graphics);
+
+            float points = Math.Max(4.5f, Math.Min(Font.SizeInPoints,
+                (float)Math.Floor(Font.SizeInPoints * available / height * 2) / 2));
+            if (bindingFont != null && bindingFont.SizeInPoints == points) return;
+
+            var previous = bindingFont;
+            bindingFont = new Font(Font.FontFamily, points);
+            rows.Font = bindingFont;
+            previous?.Dispose();
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            var workArea = Screen.FromControl(this).WorkingArea;
+            Height = Math.Min(Height, workArea.Height);
+            Top = Math.Max(workArea.Top, Math.Min(Top, workArea.Bottom - Height));
+            base.OnShown(e);
         }
 
         private void ShowBindings()
         {
             for (int i = 0; i < buttons.Length; i++)
+            {
+                buttons[i].BackColor = i == capturing ? Color.FromArgb(68, 44, 62) : Theme.Panel;
                 buttons[i].Text = i == capturing ? "等待輸入…" : Hotkeys.Name(Bindings[i]);
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (disposing) bindingFont?.Dispose();
         }
 
         protected override bool ProcessCmdKey(ref Message message, Keys keyData)
