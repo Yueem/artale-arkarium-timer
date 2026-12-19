@@ -87,10 +87,15 @@ namespace Artale.Desktop
             Shortcut = new Rectangle(detailLeft, detailTop, detailWidth, shortcutHeight);
             Status = new Rectangle(detailLeft, Shortcut.Bottom, detailWidth, statusHeight);
         }
-        public static float OverlayTextScale(Size size, int dpi, OverlayArrangement arrangement)
+        public static float OverlayTextScale(Size size, int dpi, OverlayArrangement arrangement) =>
+            ScaleTextToCard(size, dpi, arrangement == OverlayArrangement.Horizontal ? 70 : 176,
+                arrangement == OverlayArrangement.Horizontal ? 132 : 76);
+
+        public static float PoisonMistTextScale(Size size, int dpi, bool compact, OverlayArrangement arrangement) =>
+            compact ? OverlayTextScale(size, dpi, arrangement) : ScaleTextToCard(size, dpi, 650, 116);
+
+        private static float ScaleTextToCard(Size size, int dpi, int referenceWidth, int referenceHeight)
         {
-            int referenceWidth = arrangement == OverlayArrangement.Horizontal ? 70 : 176;
-            int referenceHeight = arrangement == OverlayArrangement.Horizontal ? 132 : 76;
             double width = Math.Max(1, size.Width) * 96.0 / (dpi * referenceWidth);
             double height = Math.Max(1, size.Height) * 96.0 / (dpi * referenceHeight);
             double scale = Math.Sqrt(width * height);

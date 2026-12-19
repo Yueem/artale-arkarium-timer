@@ -114,6 +114,8 @@ namespace Artale.Desktop
         private Font compactDetailFont;
         private Font overlayNumberFont;
         private float activeTextScale;
+        private float poisonMistTextScale;
+        private Font poisonMistFont;
         private OverlayArrangement activeFontArrangement;
         private readonly Bitmap skillIcon;
         private readonly Font[] numberFonts;
@@ -301,15 +303,36 @@ namespace Artale.Desktop
 
         private void DrawPoisonMist(Graphics graphics, Color tone)
         {
+            float scale = CardLayout.PoisonMistTextScale(ClientSize, DeviceDpi, compact, Arrangement);
+            if (poisonMistFont == null || poisonMistTextScale != scale)
+            {
+                poisonMistFont?.Dispose();
+                poisonMistFont = new Font(Font.FontFamily, Font.SizeInPoints * scale, Font.Style);
+                poisonMistTextScale = scale;
+            }
+
             int inset = LogicalToDeviceUnits(5);
-            int textHeight = LogicalToDeviceUnits(compact ? 16 : 20);
+            int ScaleText(int value) => Math.Max(1, (int)Math.Round(LogicalToDeviceUnits(value) * scale));
+            int textHeight = Math.Min(ScaleText(compact ? 16 : 20), Math.Max(1, (ClientSize.Height - 2 * inset) / 4));
             int gap = LogicalToDeviceUnits(2);
             int width = ClientSize.Width - 2 * inset;
-            int headerWidth = width - (compact ? 0 : LogicalToDeviceUnits(38));
+            int badgeSize = Math.Min(ScaleText(compact ? 14 : 18), textHeight);
+            int badgeRight = ClientSize.Width - inset - (compact ? 0 : LogicalToDeviceUnits(38));
+            var badge = new Rectangle(badgeRight - badgeSize, compact ? inset : LogicalToDeviceUnits(7), badgeSize, badgeSize);
+            using (var path = Theme.Rounded(badge, badgeSize / 2))
+            using (var fill = new SolidBrush(Color.FromArgb(28, 49, 32)))
+            using (var outline = new Pen(tone))
+            {
+                graphics.FillPath(fill, path);
+                graphics.DrawPath(outline, path);
+            }
+            DrawFittedText(graphics, badge, poisonMist.Available.ToString(), poisonMistFont, Theme.Text, TextFormatFlags.HorizontalCenter);
+
+            int headerWidth = badge.Left - gap - inset;
             var heading = new Rectangle(inset, inset, headerWidth, textHeight);
-            bool separateKey = headerWidth < LogicalToDeviceUnits(92);
+            bool separateKey = headerWidth < ScaleText(92);
             int keyWidth = separateKey ? headerWidth : Math.Min(headerWidth / 2,
-                TextRenderer.MeasureText(graphics, shortcut, Font).Width + 2 * gap);
+                TextRenderer.MeasureText(graphics, shortcut, poisonMistFont).Width + 2 * gap);
             int titleRight = separateKey ? heading.Right : heading.Right - keyWidth - gap;
             int iconSize = Math.Min(textHeight, headerWidth / 4);
             int titleLeft = heading.Left;
@@ -317,22 +340,12 @@ namespace Artale.Desktop
             {
                 var icon = new Rectangle(heading.Left, heading.Top + (textHeight - iconSize) / 2, iconSize, iconSize);
                 DrawSkillIcon(graphics, icon);
-                int badgeSize = LogicalToDeviceUnits(compact ? 11 : 14);
-                var badge = new Rectangle(icon.Right - badgeSize / 2, heading.Top - gap, badgeSize, badgeSize);
-                using (var path = Theme.Rounded(badge, badgeSize / 2))
-                using (var fill = new SolidBrush(Color.FromArgb(28, 49, 32)))
-                using (var outline = new Pen(tone))
-                {
-                    graphics.FillPath(fill, path);
-                    graphics.DrawPath(outline, path);
-                }
-                DrawFittedText(graphics, badge, poisonMist.Available.ToString(), Font, Theme.Text, TextFormatFlags.HorizontalCenter);
-                titleLeft = badge.Right + gap;
+                titleLeft = icon.Right + gap;
             }
             var title = new Rectangle(titleLeft, heading.Top, Math.Max(0, titleRight - titleLeft), textHeight);
-            DrawFittedText(graphics, title, skill.Name, Font, Theme.Text, TextFormatFlags.Left);
+            DrawFittedText(graphics, title, skill.Name, poisonMistFont, Theme.Text, TextFormatFlags.Left);
             var key = new Rectangle(heading.Right - keyWidth, separateKey ? heading.Bottom : heading.Top, keyWidth, textHeight);
-            DrawFittedShortcut(graphics, key, Font, tone);
+            DrawFittedShortcut(graphics, key, poisonMistFont, tone);
 
             int slotCount = Math.Max(poisonMist.Capacity, poisonCooldowns.Length);
             int columns = Math.Min(slotCount, width >= LogicalToDeviceUnits(240) ? 6 : width >= LogicalToDeviceUnits(92) ? 3 : 2);
@@ -350,7 +363,7 @@ namespace Artale.Desktop
                     using (var path = Theme.Rounded(slot, gap)) graphics.FillPath(fill, path);
                     bool active = i < poisonCooldowns.Length;
                     string text = active ? poisonCooldowns[i].ToString() : "–";
-                    DrawFittedText(graphics, slot, text, Font, active ? tone : Theme.Muted, TextFormatFlags.HorizontalCenter);
+                    DrawFittedText(graphics, slot, text, poisonMistFont, active ? tone : Theme.Muted, TextFormatFlags.HorizontalCenter);
                 }
             }
         }
@@ -510,6 +523,7 @@ namespace Artale.Desktop
                 compactDetailFont?.Dispose();
                 overlayNumberFont?.Dispose();
                 skillIcon?.Dispose();
+                poisonMistFont?.Dispose();
                 foreach (var font in numberFonts) font.Dispose();
             }
             base.Dispose(disposing);
