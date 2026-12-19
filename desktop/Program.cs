@@ -159,7 +159,7 @@ namespace Artale.Desktop
             {
                 poisonCooldowns = poisonMist.Cooldowns(now);
                 string timers = string.Join("、", poisonCooldowns);
-                string stockLabel = $"毒霧，庫存 {poisonMist.Available}／{PoisonMist.Capacity}，回充秒數 {timers}，{shortcut}";
+                string stockLabel = $"毒霧，庫存 {poisonMist.Available}／{poisonMist.Capacity}，回充秒數 {timers}，{shortcut}";
                 if (previousLabel != stockLabel)
                 {
                     AccessibleName = previousLabel = stockLabel;
@@ -328,15 +328,16 @@ namespace Artale.Desktop
             var key = new Rectangle(heading.Right - keyWidth, separateKey ? heading.Bottom : heading.Top, keyWidth, textHeight);
             DrawFittedShortcut(graphics, key, Font, tone);
 
-            int columns = width >= LogicalToDeviceUnits(240) ? 6 : width >= LogicalToDeviceUnits(92) ? 3 : 2;
+            int slotCount = Math.Max(poisonMist.Capacity, poisonCooldowns.Length);
+            int columns = Math.Min(slotCount, width >= LogicalToDeviceUnits(240) ? 6 : width >= LogicalToDeviceUnits(92) ? 3 : 2);
             int timerTop = key.Bottom + gap;
             int height = Math.Max(0, ClientSize.Height - timerTop - inset);
             var area = new Size(width, height);
             using (var fill = new SolidBrush(Color.FromArgb(34, 27, 36)))
             {
-                for (int i = 0; i < PoisonMist.Capacity; i++)
+                for (int i = 0; i < slotCount; i++)
                 {
-                    var slot = OverlayLayout.CardBounds(area, PoisonMist.Capacity, columns, i);
+                    var slot = OverlayLayout.CardBounds(area, slotCount, columns, i);
                     slot.Offset(inset, timerTop);
                     slot.Inflate(-gap, -gap);
                     if (slot.Width <= 0 || slot.Height <= 0) continue;
@@ -1109,6 +1110,7 @@ namespace Artale.Desktop
         private readonly CheckBox voice = new CheckBox { Text = "語音提醒", Checked = true, AutoSize = true, Margin = new Padding(0, 6, 14, 4) };
         private const string OverlayMaskKey = "OverlaySkillMaskV5";
         private const string SkillKeysKey = "SkillKeysV2";
+        private const string PoisonMistCapacityKey = "PoisonMistCapacity";
         private readonly RawKeyboard keyboard = new RawKeyboard();
         private bool editingHotkeys;
         private Keys[] bindings = ReadBindings();
@@ -1118,10 +1120,13 @@ namespace Artale.Desktop
         private SpeechSynthesizer synthesizer;
         private readonly Image portrait = Theme.LoadPortrait();
         private Bitmap wallpaper;
+        private PoisonMist PoisonMistTimer => (PoisonMist)State.Skills[TimerState.PoisonMistIndex];
         private int wallpaperDpi;
 
         public MainWindow() : base(new TimerState(), null, false)
         {
+            PoisonMistTimer.SetCapacity(ReadIntSetting(PoisonMistCapacityKey, PoisonMist.MaximumCapacity,
+                PoisonMist.MinimumCapacity, PoisonMist.MaximumCapacity));
             Text = "Artale · 阿卡伊農突襲計時器";
             ClientSize = new Size(940, 690);
             MinimumSize = new Size(690, 600);
@@ -1419,13 +1424,15 @@ namespace Artale.Desktop
             editingHotkeys = true;
             try
             {
-                using (var dialog = new HotkeyDialog(State.Skills, bindings))
+                using (var dialog = new HotkeyDialog(State.Skills, bindings, PoisonMistTimer.Capacity))
                 {
                     dialog.TopMost = overlay != null;
                     if (dialog.ShowDialog(this) != DialogResult.OK) return;
                     bindings = dialog.Bindings;
-                    if (SaveSetting(SkillKeysKey, bindings.Select(key => ((int)key).ToString()).ToArray()))
-                        notice.Text = "已儲存招式快捷鍵。";
+                    PoisonMistTimer.SetCapacity(dialog.PoisonMistCapacity);
+                    bool keysSaved = SaveSetting(SkillKeysKey, bindings.Select(key => ((int)key).ToString()).ToArray());
+                    bool capacitySaved = SaveSetting(PoisonMistCapacityKey, dialog.PoisonMistCapacity);
+                    if (keysSaved && capacitySaved) notice.Text = "已儲存快捷鍵與毒霧庫存上限。";
                 }
             }
             finally

@@ -102,13 +102,22 @@ namespace Artale.Desktop
 
     internal sealed class PoisonMist : Skill
     {
-        public const int Capacity = 6;
-        private readonly Queue<long> deadlines = new Queue<long>(Capacity);
+        public const int MinimumCapacity = 1;
+        public const int MaximumCapacity = 6;
+        private readonly Queue<long> deadlines = new Queue<long>(MaximumCapacity);
         private bool recovered;
 
         public PoisonMist() : base("毒霧", 40, completionSpeech: "可以釋放毒霧", flashBeforeExpiry: false) { }
 
-        public int Available => Capacity - deadlines.Count;
+        public int Capacity { get; private set; } = MaximumCapacity;
+        public int Available => Math.Max(0, Capacity - deadlines.Count);
+
+        public void SetCapacity(int capacity)
+        {
+            if (capacity < MinimumCapacity || capacity > MaximumCapacity)
+                throw new ArgumentOutOfRangeException(nameof(capacity));
+            Capacity = capacity;
+        }
 
         public int[] Cooldowns(long now) => deadlines.Select(deadline => RemainingSeconds(deadline, now)).ToArray();
 
@@ -144,7 +153,7 @@ namespace Artale.Desktop
             while (deadlines.Count > 0 && deadlines.Peek() <= now)
             {
                 deadlines.Dequeue();
-                recovered = true;
+                if (Available > 0) recovered = true;
             }
             UpdateReadout(now);
         }

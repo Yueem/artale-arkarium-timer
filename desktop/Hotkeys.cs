@@ -76,11 +76,13 @@ namespace Artale.Desktop
     {
         public readonly Keys[] Bindings;
         private readonly Button[] buttons;
+        private readonly ComboBox poisonMistCapacity = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
         private readonly Label feedback = Theme.Label("", Theme.Accent);
         private Font bindingFont;
         private int capturing = -1;
+        public int PoisonMistCapacity => (int)poisonMistCapacity.SelectedItem;
 
-        public HotkeyDialog(Skill[] skills, Keys[] bindings)
+        public HotkeyDialog(Skill[] skills, Keys[] bindings, int capacity)
         {
             Bindings = (Keys[])bindings.Clone();
             Text = "招式快捷鍵設定";
@@ -139,7 +141,36 @@ namespace Artale.Desktop
                 button.Padding = new Padding(8, 0, 8, 0);
                 button.Margin = new Padding(0, 1, 0, 3);
                 button.Dock = DockStyle.Fill;
-                rows.Controls.Add(button, column + 1, row);
+                if (index == TimerState.PoisonMistIndex)
+                {
+                    var poisonRow = new TableLayoutPanel { Dock = DockStyle.Fill, Margin = new Padding(0), ColumnCount = 2, RowCount = 1 };
+                    poisonRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+                    poisonRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 46));
+                    poisonRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+                    button.Margin = new Padding(0, 1, 4, 3);
+                    poisonRow.Controls.Add(button, 0, 0);
+                    poisonMistCapacity.AccessibleName = "毒霧庫存上限";
+                    poisonMistCapacity.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+                    poisonMistCapacity.Margin = new Padding(0);
+                    poisonMistCapacity.FlatStyle = FlatStyle.Flat;
+                    poisonMistCapacity.BackColor = Theme.Panel;
+                    poisonMistCapacity.ForeColor = Theme.Text;
+                    var capacityHint = new ToolTip();
+                    capacityHint.SetToolTip(poisonMistCapacity, "選擇毒霧庫存上限（1–6 個）");
+                    poisonMistCapacity.Disposed += (sender, args) => capacityHint.Dispose();
+                    for (int i = PoisonMist.MinimumCapacity; i <= PoisonMist.MaximumCapacity; i++) poisonMistCapacity.Items.Add(i);
+                    poisonMistCapacity.SelectedItem = capacity;
+                    poisonMistCapacity.Enter += (sender, args) =>
+                    {
+                        if (capturing < 0) return;
+                        capturing = -1;
+                        feedback.Text = "";
+                        ShowBindings();
+                    };
+                    poisonRow.Controls.Add(poisonMistCapacity, 1, 0);
+                    rows.Controls.Add(poisonRow, column + 1, row);
+                }
+                else rows.Controls.Add(button, column + 1, row);
                 return button;
             }).ToArray();
 
@@ -166,6 +197,7 @@ namespace Artale.Desktop
             actions.Controls.Add(Theme.Button("恢復預設", () =>
             {
                 Array.Copy(Hotkeys.Defaults(), Bindings, Bindings.Length);
+                poisonMistCapacity.SelectedItem = PoisonMist.MaximumCapacity;
                 capturing = -1;
                 feedback.Text = "";
                 ShowBindings();
