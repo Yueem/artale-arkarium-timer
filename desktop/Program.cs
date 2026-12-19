@@ -41,7 +41,7 @@ namespace Artale.Desktop
             Color.FromArgb(202, 174, 255), Color.FromArgb(144, 177, 255),
             Color.FromArgb(235, 163, 248), Color.FromArgb(132, 216, 255),
             Color.FromArgb(160, 223, 250), Color.FromArgb(255, 163, 139), Color.FromArgb(255, 218, 130),
-            Color.FromArgb(182, 218, 198)
+            Color.FromArgb(182, 218, 198), Color.FromArgb(166, 218, 139), Color.FromArgb(255, 169, 97)
         };
 
         public static GraphicsPath Rounded(Rectangle bounds, int radius)
@@ -101,6 +101,7 @@ namespace Artale.Desktop
     internal sealed class SkillCard : Button
     {
         private readonly Skill skill;
+        private readonly PoisonMist poisonMist;
         private readonly bool compact;
         private readonly int index;
         private Font titleFont;
@@ -114,15 +115,24 @@ namespace Artale.Desktop
         private const TextFormatFlags CardText = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine |
             TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis;
         private string previousLabel;
+        private int[] poisonCooldowns = Array.Empty<int>();
 
         public SkillCard(Skill skill, int index, bool compact, Action start)
         {
             this.skill = skill;
             this.index = index;
             this.compact = compact;
-            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream($"SkillIcon.f{index + 1}.png"))
+            poisonMist = skill as PoisonMist;
+            bool framedScreenshot = index >= TimerState.PoisonMistIndex;
+            string extension = framedScreenshot ? "jpg" : "png";
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream($"SkillIcon.f{index + 1}.{extension}"))
             using (var bitmap = new Bitmap(stream))
-                skillIcon = new Bitmap(bitmap);
+            {
+                // These two uploads include the gray game UI outside the original 76px icon frame.
+                skillIcon = framedScreenshot
+                    ? bitmap.Clone(new Rectangle(poisonMist != null ? 8 : 7, 6, 76, 76), PixelFormat.Format32bppPArgb)
+                    : new Bitmap(bitmap);
+            }
             titleFont = new Font("Microsoft JhengHei UI", compact ? 9.5f : 12, FontStyle.Bold);
             numberFonts = compact ? Array.Empty<Font>() : new[] { 32, 25, 20, 15, 12 }
                 .Select(size => new Font("Consolas", size, FontStyle.Bold)).ToArray();
@@ -145,6 +155,18 @@ namespace Artale.Desktop
         public void RefreshState(string key = null, long now = 0)
         {
             if (key != null) shortcut = key;
+            if (poisonMist != null)
+            {
+                poisonCooldowns = poisonMist.Cooldowns(now);
+                string timers = string.Join("、", poisonCooldowns);
+                string stockLabel = $"毒霧，庫存 {poisonMist.Available}／{PoisonMist.Capacity}，回充秒數 {timers}，{shortcut}";
+                if (previousLabel != stockLabel)
+                {
+                    AccessibleName = previousLabel = stockLabel;
+                    Invalidate();
+                }
+                return;
+            }
             string name = compact ? skill.CompactName : skill.Name;
             string status = compact && (skill.IsIdle || skill.Remaining == 0 || (skill.Running && skill.Remaining > 10))
                 ? "" : $"，{skill.Status}";
@@ -161,7 +183,7 @@ namespace Artale.Desktop
             var g = e.Graphics;
             int width = ClientSize.Width, height = ClientSize.Height;
             if (width < 40 || height < (compact ? 34 : 45)) return;
-            bool imminent = skill.Running && skill.Remaining <= 10;
+            bool imminent = skill.Imminent;
             bool due = skill.Remaining == 0;
             Color tone = Theme.SkillColors[index];
             Color accent = imminent || due ? Theme.Accent : tone;
@@ -183,6 +205,12 @@ namespace Artale.Desktop
                 g.DrawPath(border, outline);
             }
 
+            if (poisonMist != null)
+            {
+                DrawPoisonMist(g, tone);
+                return;
+            }
+
             var layout = new CardLayout(ClientSize, DeviceDpi, compact, Arrangement);
             if (compact) UpdateOverlayFonts(layout.TextScale);
             var title = layout.Title;
@@ -201,17 +229,11 @@ namespace Artale.Desktop
                     if (isSmokeBomb)
                     {
                         // Round the supplied sprite at its displayed size without altering the original pixels.
-                        using (var art = new TextureBrush(skillIcon, WrapMode.Clamp))
-                        using (var scale = new Matrix(symbol.Width / (float)skillIcon.Width, 0, 0,
-                            symbol.Height / (float)skillIcon.Height, symbol.Left, symbol.Top))
-                        {
-                            art.Transform = scale;
-                            g.FillPath(art, path);
-                        }
+                        DrawRoundedSkillIcon(g, symbol, path);
                     }
                     g.DrawPath(stroke, path);
                 }
-                if (!isSmokeBomb) g.DrawImage(skillIcon, symbol);
+                if (!isSmokeBomb) DrawSkillIcon(g, symbol);
             }
             Font detailFont = compactDetailFont ?? Font;
             Color statusColor = skill.Running || due ? accent : Theme.Muted;
@@ -271,6 +293,77 @@ namespace Artale.Desktop
             }
         }
 
+        private void DrawPoisonMist(Graphics graphics, Color tone)
+        {
+            int inset = LogicalToDeviceUnits(5);
+            int textHeight = LogicalToDeviceUnits(compact ? 16 : 20);
+            int gap = LogicalToDeviceUnits(2);
+            int width = ClientSize.Width - 2 * inset;
+            int headerWidth = width - (compact ? 0 : LogicalToDeviceUnits(38));
+            var heading = new Rectangle(inset, inset, headerWidth, textHeight);
+            int keyWidth = Math.Min(headerWidth / 2, TextRenderer.MeasureText(graphics, shortcut, Font).Width + 2 * gap);
+            int titleRight = heading.Right - keyWidth - gap;
+            int iconSize = Math.Min(textHeight, headerWidth / 4);
+            int titleLeft = heading.Left;
+            if (iconSize > 0)
+            {
+                var icon = new Rectangle(heading.Left, heading.Top + (textHeight - iconSize) / 2, iconSize, iconSize);
+                DrawSkillIcon(graphics, icon);
+                titleLeft = icon.Right + gap;
+            }
+            var title = new Rectangle(titleLeft, heading.Top, Math.Max(0, titleRight - titleLeft), textHeight);
+            DrawFittedText(graphics, title, skill.Name, Font, Theme.Text, TextFormatFlags.Left);
+            DrawFittedShortcut(graphics, new Rectangle(heading.Right - keyWidth, heading.Top, keyWidth, textHeight), Font, tone);
+
+            var stock = new Rectangle(inset, heading.Bottom, width, textHeight);
+            string stockText = $"庫存 {poisonMist.Available}/{PoisonMist.Capacity}";
+            DrawFittedText(graphics, stock, stockText, Font, Theme.Text, TextFormatFlags.Left);
+
+            int columns = width >= LogicalToDeviceUnits(240) ? 6 : width >= LogicalToDeviceUnits(92) ? 3 : 2;
+            int height = Math.Max(0, ClientSize.Height - stock.Bottom - inset);
+            var area = new Size(width, height);
+            using (var fill = new SolidBrush(Color.FromArgb(34, 27, 36)))
+            {
+                for (int i = 0; i < PoisonMist.Capacity; i++)
+                {
+                    var slot = OverlayLayout.CardBounds(area, PoisonMist.Capacity, columns, i);
+                    slot.Offset(inset, stock.Bottom);
+                    slot.Inflate(-gap, -gap);
+                    if (slot.Width <= 0 || slot.Height <= 0) continue;
+                    using (var path = Theme.Rounded(slot, gap)) graphics.FillPath(fill, path);
+                    bool active = i < poisonCooldowns.Length;
+                    string text = active ? poisonCooldowns[i].ToString() : "–";
+                    DrawFittedText(graphics, slot, text, Font, active ? tone : Theme.Muted, TextFormatFlags.HorizontalCenter);
+                }
+            }
+        }
+
+        private void DrawSkillIcon(Graphics graphics, Rectangle bounds)
+        {
+            if (index < TimerState.PoisonMistIndex)
+            {
+                graphics.DrawImage(skillIcon, bounds);
+                return;
+            }
+
+            var previousInterpolation = graphics.InterpolationMode;
+            graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
+            int radius = Math.Max(1, Math.Min(bounds.Width, bounds.Height) / 5);
+            using (var path = Theme.Rounded(bounds, radius)) DrawRoundedSkillIcon(graphics, bounds, path);
+            graphics.InterpolationMode = previousInterpolation;
+        }
+
+        private void DrawRoundedSkillIcon(Graphics graphics, Rectangle bounds, GraphicsPath path)
+        {
+            using (var art = new TextureBrush(skillIcon, WrapMode.Clamp))
+            using (var scale = new Matrix(bounds.Width / (float)skillIcon.Width, 0, 0,
+                bounds.Height / (float)skillIcon.Height, bounds.Left, bounds.Top))
+            {
+                art.Transform = scale;
+                graphics.FillPath(art, path);
+            }
+        }
+
         private static void DrawSkillHeading(Graphics graphics, Rectangle bounds, string name, Font nameFont,
             string description, Font descriptionFont, Color statusColor, int gap)
         {
@@ -318,13 +411,18 @@ namespace Artale.Desktop
             DrawFittedShortcut(graphics, bounds, font, color);
         }
 
-        private void DrawFittedShortcut(Graphics graphics, Rectangle bounds, Font font, Color color)
+        private void DrawFittedShortcut(Graphics graphics, Rectangle bounds, Font font, Color color) =>
+            DrawFittedText(graphics, bounds, shortcut, font, color, TextFormatFlags.HorizontalCenter);
+
+        private static void DrawFittedText(Graphics graphics, Rectangle bounds, string text, Font font, Color color,
+            TextFormatFlags alignment)
         {
-            const TextFormatFlags flags = CardText | TextFormatFlags.HorizontalCenter;
-            Size measured = TextRenderer.MeasureText(graphics, shortcut, font, new Size(int.MaxValue, int.MaxValue), flags);
+            if (bounds.Width <= 0 || bounds.Height <= 0 || text.Length == 0) return;
+            var flags = CardText | alignment;
+            Size measured = TextRenderer.MeasureText(graphics, text, font, new Size(int.MaxValue, int.MaxValue), flags);
             if (measured.Width <= bounds.Width && measured.Height <= bounds.Height)
             {
-                TextRenderer.DrawText(graphics, shortcut, font, bounds, color, flags);
+                TextRenderer.DrawText(graphics, text, font, bounds, color, flags);
                 return;
             }
 
@@ -332,7 +430,7 @@ namespace Artale.Desktop
                 bounds.Height / (float)Math.Max(1, measured.Height));
             float adjustedSize = Math.Max(4, font.SizeInPoints * scale * .94f);
             using (var fitted = new Font(font.FontFamily, adjustedSize, font.Style))
-                TextRenderer.DrawText(graphics, shortcut, fitted, bounds, color, flags);
+                TextRenderer.DrawText(graphics, text, fitted, bounds, color, flags);
         }
 
         private void UpdateOverlayFonts(float scale)
@@ -394,7 +492,7 @@ namespace Artale.Desktop
                 titleFont.Dispose();
                 compactDetailFont?.Dispose();
                 overlayNumberFont?.Dispose();
-                skillIcon.Dispose();
+                skillIcon?.Dispose();
                 foreach (var font in numberFonts) font.Dispose();
             }
             base.Dispose(disposing);
@@ -731,7 +829,12 @@ namespace Artale.Desktop
                 grid.RowCount = rows;
                 for (int i = 0; i < columns; i++) grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / columns));
                 for (int i = 0; i < rows; i++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / rows));
-                for (int i = 0; i < tiles.Length; i++) grid.Controls.Add(tiles[i], i % columns, i / columns);
+                for (int i = 0; i < tiles.Length; i++)
+                {
+                    int column = i == TimerState.FlameInfernoIndex ? columns - 1 : i % columns;
+                    grid.Controls.Add(tiles[i], column, i / columns);
+                    if (i == TimerState.PoisonMistIndex) grid.SetColumnSpan(tiles[i], columns - 1);
+                }
             }
             finally { grid.ResumeLayout(true); }
         }
@@ -983,14 +1086,19 @@ namespace Artale.Desktop
 
     internal sealed class MainWindow : TimerWindow
     {
+#if ARTALE_PREVIEW
+        private const string SettingsPath = @"Software\Artale\ArkariumDesktopPreview";
+#else
         private const string SettingsPath = @"Software\Artale\ArkariumDesktop";
+#endif
 
         private readonly Stopwatch clock = Stopwatch.StartNew();
         private readonly Timer ticker = new Timer { Interval = 100 };
         private readonly Label notice = Theme.Label("", Theme.Muted);
         private readonly Label hotkeyStatus = Theme.Label("", Theme.Muted);
         private readonly CheckBox voice = new CheckBox { Text = "語音提醒", Checked = true, AutoSize = true, Margin = new Padding(0, 6, 14, 4) };
-        private const string OverlayMaskKey = "OverlaySkillMaskV3";
+        private const string OverlayMaskKey = "OverlaySkillMaskV5";
+        private const string SkillKeysKey = "SkillKeysV2";
         private readonly RawKeyboard keyboard = new RawKeyboard();
         private bool editingHotkeys;
         private Keys[] bindings = ReadBindings();
@@ -1005,8 +1113,8 @@ namespace Artale.Desktop
         public MainWindow() : base(new TimerState(), null, false)
         {
             Text = "Artale · 阿卡伊農突襲計時器";
-            ClientSize = new Size(940, 630);
-            MinimumSize = new Size(690, 540);
+            ClientSize = new Size(940, 690);
+            MinimumSize = new Size(690, 600);
 
             var layout = new TableLayoutPanel
             {
@@ -1136,7 +1244,9 @@ namespace Artale.Desktop
 
         public void StartSkill(int index)
         {
-            State.Skills[index].Start(clock.ElapsedMilliseconds);
+            bool started = State.Skills[index].Start(clock.ElapsedMilliseconds);
+            if (index == TimerState.PoisonMistIndex)
+                notice.Text = started ? "已記錄一個毒霧。" : "毒霧庫存為 0，請等待回充。";
             RefreshBoth();
         }
 
@@ -1249,7 +1359,13 @@ namespace Artale.Desktop
             int bossMask = ReadIntSetting("OverlaySkillMask", OverlayLayout.LegacySkillsMask, 0, OverlayLayout.LegacySkillsMask);
             int previousMask = ReadIntSetting("OverlaySkillMaskV2", bossMask | (1 << TimerState.BossSkillCount),
                 0, OverlayLayout.PotLidSkillsMask);
-            return ReadIntSetting(OverlayMaskKey, OverlayLayout.IncludeNewSkills(previousMask, OverlayLayout.PotLidSkillsMask),
+            int smokeMask = ReadIntSetting("OverlaySkillMaskV3",
+                OverlayLayout.IncludeNewSkills(previousMask, OverlayLayout.PotLidSkillsMask) & OverlayLayout.SmokeBombSkillsMask,
+                0, OverlayLayout.SmokeBombSkillsMask);
+            int poisonMistMask = ReadIntSetting("OverlaySkillMaskV4",
+                OverlayLayout.IncludeNewSkills(smokeMask, OverlayLayout.SmokeBombSkillsMask) & OverlayLayout.PoisonMistSkillsMask,
+                0, OverlayLayout.PoisonMistSkillsMask);
+            return ReadIntSetting(OverlayMaskKey, OverlayLayout.IncludeNewSkills(poisonMistMask, OverlayLayout.PoisonMistSkillsMask),
                 0, OverlayLayout.AllSkillsMask);
         }
 
@@ -1259,7 +1375,7 @@ namespace Artale.Desktop
             {
                 using (var key = Registry.CurrentUser.OpenSubKey(SettingsPath))
                 {
-                    return Hotkeys.RestoreBindings(key?.GetValue("SkillKeys") as string[]);
+                    return Hotkeys.RestoreBindings(key?.GetValue(SkillKeysKey) as string[] ?? key?.GetValue("SkillKeys") as string[]);
                 }
             }
             catch (UnauthorizedAccessException) {}
@@ -1298,7 +1414,7 @@ namespace Artale.Desktop
                     dialog.TopMost = overlay != null;
                     if (dialog.ShowDialog(this) != DialogResult.OK) return;
                     bindings = dialog.Bindings;
-                    if (SaveSetting("SkillKeys", bindings.Select(key => ((int)key).ToString()).ToArray()))
+                    if (SaveSetting(SkillKeysKey, bindings.Select(key => ((int)key).ToString()).ToArray()))
                         notice.Text = "已儲存招式快捷鍵。";
                 }
             }

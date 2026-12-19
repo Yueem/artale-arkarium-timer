@@ -4,12 +4,14 @@
     <TargetFramework>net48</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <Version>2.4.11</Version>
+    <DefineConstants Condition="'$(ArtalePreview)' == 'true'">$(DefineConstants);ARTALE_PREVIEW</DefineConstants>
     <AssemblyName>Artale-Arkarium-Desktop</AssemblyName>
     <ApplicationIcon>../assets/arkarium-icon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="System.Speech" />
     <EmbeddedResource Include="../assets/skills/f*.png" LogicalName="SkillIcon.%(Filename).png" />
+    <EmbeddedResource Include="../assets/skills/f*.jpg" LogicalName="SkillIcon.%(Filename).jpg" />
     <EmbeddedResource Include="arkarium.png" LogicalName="ArkariumPortrait" />
     <EmbeddedResource Include="../assets/arkarium-icon.ico" LogicalName="ArkariumIcon" />
   </ItemGroup>

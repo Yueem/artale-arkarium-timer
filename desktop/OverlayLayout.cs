@@ -15,6 +15,8 @@ namespace Artale.Desktop
     {
         public const int LegacySkillsMask = (1 << TimerState.BossSkillCount) - 1;
         public const int PotLidSkillsMask = (1 << TimerState.PotLidSkillCount) - 1;
+        public const int SmokeBombSkillsMask = (1 << TimerState.PoisonMistIndex) - 1;
+        public const int PoisonMistSkillsMask = (1 << TimerState.FlameInfernoIndex) - 1;
         public const int AllSkillsMask = (1 << TimerState.SkillCount) - 1;
 
         public static int IncludeNewSkills(int legacyMask, int previousSkillsMask = LegacySkillsMask) =>

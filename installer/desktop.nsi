@@ -4,14 +4,26 @@ Unicode true
 !ifndef VERSION
   !define VERSION "2.4.11"
 !endif
-!define APP "Artale Arkarium Desktop"
-!define EXE "Artale-Arkarium-Desktop.exe"
-!define ICON "Artale-Arkarium-Desktop.ico"
-!define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ArtaleArkariumDesktop"
+!define BUILD_EXE "Artale-Arkarium-Desktop.exe"
+!ifdef PREVIEW
+  !define APP "Artale Arkarium Desktop Preview"
+  !define EXE "Artale-Arkarium-Desktop-Preview.exe"
+  !define ICON "Artale-Arkarium-Desktop-Preview.ico"
+  !define UNINSTALLER "Uninstall-Artale-Arkarium-Desktop-Preview.exe"
+  !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ArtaleArkariumDesktopPreview"
+  !define DISPLAY_VERSION "${VERSION}-${PREVIEW}"
+!else
+  !define APP "Artale Arkarium Desktop"
+  !define EXE "${BUILD_EXE}"
+  !define ICON "Artale-Arkarium-Desktop.ico"
+  !define UNINSTALLER "Uninstall-Artale-Arkarium-Desktop.exe"
+  !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ArtaleArkariumDesktop"
+  !define DISPLAY_VERSION "${VERSION}"
+!endif
 
 Name "${APP}"
 BrandingText "Artale · Arkarium Timer"
-OutFile "../Artale-Arkarium-Desktop-Setup-${VERSION}.exe"
+OutFile "../Artale-Arkarium-Desktop-Setup-${DISPLAY_VERSION}.exe"
 InstallDir "$LOCALAPPDATA\${APP}"
 InstallDirRegKey HKCU "${REGKEY}" "InstallLocation"
 RequestExecutionLevel user
@@ -77,7 +89,7 @@ Function .onVerifyInstDir
   ReadRegStr $0 HKCU "${REGKEY}" "InstallLocation"
   ${If} $0 != ""
   ${AndIf} $0 != $INSTDIR
-    IfFileExists "$0\Uninstall-Artale-Arkarium-Desktop.exe" 0 allow
+    IfFileExists "$0\${UNINSTALLER}" 0 allow
     Abort "$(RemoveOld)"
   ${EndIf}
   allow:
@@ -86,15 +98,15 @@ FunctionEnd
 Section "Install"
   SetShellVarContext current
   SetOutPath "$INSTDIR"
-  File "/oname=${EXE}" "../desktop/bin/Release/net48/${EXE}"
+  File "/oname=${EXE}" "../desktop/bin/Release/net48/${BUILD_EXE}"
   File "/oname=${ICON}" "../assets/arkarium-icon.ico"
-  WriteUninstaller "$INSTDIR\Uninstall-Artale-Arkarium-Desktop.exe"
+  WriteUninstaller "$INSTDIR\${UNINSTALLER}"
   CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${ICON}"
   WriteRegStr HKCU "${REGKEY}" "DisplayName" "${APP}"
   WriteRegStr HKCU "${REGKEY}" "DisplayIcon" "$INSTDIR\${ICON}"
-  WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "${DISPLAY_VERSION}"
   WriteRegStr HKCU "${REGKEY}" "InstallLocation" "$INSTDIR"
-  WriteRegStr HKCU "${REGKEY}" "UninstallString" '$\"$INSTDIR\Uninstall-Artale-Arkarium-Desktop.exe$\"'
+  WriteRegStr HKCU "${REGKEY}" "UninstallString" '$\"$INSTDIR\${UNINSTALLER}$\"'
   WriteRegDWORD HKCU "${REGKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${REGKEY}" "NoRepair" 1
 SectionEnd
@@ -119,7 +131,7 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\${APP}.lnk"
   Delete "$INSTDIR\${EXE}"
   Delete "$INSTDIR\${ICON}"
-  Delete "$INSTDIR\Uninstall-Artale-Arkarium-Desktop.exe"
+  Delete "$INSTDIR\${UNINSTALLER}"
   RMDir "$INSTDIR"
   DeleteRegKey HKCU "${REGKEY}"
 SectionEnd

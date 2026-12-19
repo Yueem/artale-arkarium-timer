@@ -12,7 +12,7 @@ namespace Artale.Desktop
         Completed
     }
 
-    internal sealed class Skill
+    internal class Skill
     {
         public readonly string Name;
         public readonly int Duration;
@@ -22,17 +22,21 @@ namespace Artale.Desktop
         public string AppearanceSpeech { get; }
         public string CompletionSpeech { get; }
         public bool IsIdle => !Running && Remaining == Duration;
-        public int Remaining { get; private set; }
-        public bool Running { get; private set; }
+        public int Remaining { get; protected set; }
+        public bool Running { get; protected set; }
         private long deadline;
         private bool warned;
         private bool announcedAppearance;
         private readonly int appearanceSeconds;
+        private readonly bool flashBeforeExpiry;
 
-        public string Status => Running ? (Remaining <= 10 ? "即將來臨" : "倒數中")
+        public bool Imminent => flashBeforeExpiry && Running && Remaining >= 1 && Remaining <= 10;
+
+        public string Status => Running ? (Imminent ? "即將來臨" : "倒數中")
             : Remaining == 0 ? (CompletionSpeech == null ? "等待實際出招" : "等待施放") : Remaining == Duration ? "待啟動" : "已停止";
 
-        public Skill(string name, int duration, string compactName = null, string narrowName = null, string spokenName = null, string appearanceSpeech = null, int appearanceSeconds = 2, string completionSpeech = null)
+        public Skill(string name, int duration, string compactName = null, string narrowName = null, string spokenName = null,
+            string appearanceSpeech = null, int appearanceSeconds = 2, string completionSpeech = null, bool flashBeforeExpiry = true)
         {
             Name = name;
             CompactName = compactName ?? name;
@@ -41,19 +45,21 @@ namespace Artale.Desktop
             WarningSpeech = voiceName + "十秒";
             AppearanceSpeech = appearanceSpeech ?? voiceName + "出現";
             this.appearanceSeconds = appearanceSeconds;
+            this.flashBeforeExpiry = flashBeforeExpiry;
             CompletionSpeech = completionSpeech;
             Duration = duration;
-            Reset();
+            Remaining = duration;
         }
 
-        public void Start(long now)
+        public virtual bool Start(long now)
         {
             Reset();
             deadline = now + Duration * 1000L;
             Running = true;
+            return true;
         }
 
-        public void Reset()
+        public virtual void Reset()
         {
             Remaining = Duration;
             Running = false;
@@ -61,18 +67,18 @@ namespace Artale.Desktop
             announcedAppearance = false;
         }
 
-        public void Stop() => Running = false;
+        public virtual void Stop() => Running = false;
 
         public bool InvertReadout(long now)
         {
-            if (!Running || Remaining < 1 || Remaining > 10) return false;
+            if (!Imminent) return false;
             if (Remaining > 5) return true;
 
             int interval = Remaining <= 2 ? 250 : 500;
             return (now / interval) % 2 == 0;
         }
 
-        public SkillAlert Update(long now)
+        public virtual SkillAlert Update(long now)
         {
             if (!Running) return SkillAlert.None;
             Remaining = Math.Max(0, (int)Math.Ceiling((deadline - now) / 1000.0));
@@ -94,19 +100,82 @@ namespace Artale.Desktop
         }
     }
 
+    internal sealed class PoisonMist : Skill
+    {
+        public const int Capacity = 6;
+        private readonly Queue<long> deadlines = new Queue<long>(Capacity);
+        private bool recovered;
+
+        public PoisonMist() : base("毒霧", 40, completionSpeech: "可以釋放毒霧", flashBeforeExpiry: false) { }
+
+        public int Available => Capacity - deadlines.Count;
+
+        public int[] Cooldowns(long now) => deadlines.Select(deadline => RemainingSeconds(deadline, now)).ToArray();
+
+        public override bool Start(long now)
+        {
+            RefreshCharges(now);
+            if (Available == 0) return false;
+            deadlines.Enqueue(now + Duration * 1000L);
+            UpdateReadout(now);
+            return true;
+        }
+
+        public override SkillAlert Update(long now)
+        {
+            if (!Running && !recovered) return SkillAlert.None;
+            RefreshCharges(now);
+            if (!recovered) return SkillAlert.None;
+            recovered = false;
+            return SkillAlert.Completed;
+        }
+
+        public override void Reset()
+        {
+            deadlines.Clear();
+            recovered = false;
+            base.Reset();
+        }
+
+        public override void Stop() => Reset();
+
+        private void RefreshCharges(long now)
+        {
+            while (deadlines.Count > 0 && deadlines.Peek() <= now)
+            {
+                deadlines.Dequeue();
+                recovered = true;
+            }
+            UpdateReadout(now);
+        }
+
+        private void UpdateReadout(long now)
+        {
+            Running = deadlines.Count > 0;
+            Remaining = Running ? RemainingSeconds(deadlines.Peek(), now) : Duration;
+        }
+
+        private static int RemainingSeconds(long deadline, long now) =>
+            Math.Max(0, (int)Math.Ceiling((deadline - now) / 1000.0));
+    }
+
     internal sealed class TimerState
     {
         public const int BossSkillCount = 6;
         public const int PotLidSkillCount = BossSkillCount + 1;
         public const int SmokeBombIndex = PotLidSkillCount;
-        public const int SkillCount = SmokeBombIndex + 1;
+        public const int PoisonMistIndex = SmokeBombIndex + 1;
+        public const int FlameInfernoIndex = PoisonMistIndex + 1;
+        public const int SkillCount = FlameInfernoIndex + 1;
 
         public readonly Skill[] Skills =
         {
             new Skill("魅惑", 90), new Skill("閃電", 30), new Skill("白蛇", 150),
             new Skill("反盾停手", 110, narrowName: "反盾", spokenName: "反盾", appearanceSpeech: "反盾停手", appearanceSeconds: 3), new Skill("活屍（聖盾釋放）", 120, "活屍"), new Skill("異界的祭祀", 180, narrowName: "祭祀", spokenName: "小怪"),
             new Skill("鍋蓋", 60, completionSpeech: "翔哥鍋蓋"),
-            new Skill("煙霧彈", 60, spokenName: "煙霧", appearanceSpeech: "煙霧消失")
+            new Skill("煙霧彈", 60, spokenName: "煙霧", appearanceSpeech: "煙霧消失"),
+            new PoisonMist(),
+            new Skill("炎靈地獄", 15, narrowName: "炎靈", completionSpeech: "炎靈地獄", flashBeforeExpiry: false)
         };
 
         public int RunningCount => Skills.Count(skill => skill.Running);
