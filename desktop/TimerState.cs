@@ -21,6 +21,7 @@ namespace Artale.Desktop
         public string WarningSpeech { get; }
         public string AppearanceSpeech { get; }
         public string CompletionSpeech { get; }
+        public bool AllowsEarlyRestart { get; }
         public bool IsIdle => !Running && Remaining == Duration;
         public int Remaining { get; protected set; }
         public bool Running { get; protected set; }
@@ -36,7 +37,8 @@ namespace Artale.Desktop
             : Remaining == 0 ? (CompletionSpeech == null ? "等待實際出招" : "等待施放") : Remaining == Duration ? "待啟動" : "已停止";
 
         public Skill(string name, int duration, string compactName = null, string narrowName = null, string spokenName = null,
-            string appearanceSpeech = null, int appearanceSeconds = 2, string completionSpeech = null, bool flashBeforeExpiry = true)
+            string appearanceSpeech = null, int appearanceSeconds = 2, string completionSpeech = null,
+            bool flashBeforeExpiry = true, bool allowsEarlyRestart = true)
         {
             Name = name;
             CompactName = compactName ?? name;
@@ -47,12 +49,14 @@ namespace Artale.Desktop
             this.appearanceSeconds = appearanceSeconds;
             this.flashBeforeExpiry = flashBeforeExpiry;
             CompletionSpeech = completionSpeech;
+            AllowsEarlyRestart = allowsEarlyRestart;
             Duration = duration;
             Remaining = duration;
         }
 
         public virtual bool Start(long now)
         {
+            if (Running && !AllowsEarlyRestart) return false;
             Reset();
             deadline = now + Duration * 1000L;
             Running = true;
@@ -181,7 +185,7 @@ namespace Artale.Desktop
         {
             new Skill("魅惑", 90), new Skill("閃電", 30), new Skill("白蛇", 150),
             new Skill("反盾停手", 110, narrowName: "反盾", spokenName: "反盾", appearanceSpeech: "反盾停手", appearanceSeconds: 3), new Skill("活屍", 120), new Skill("異界的祭祀", 180, narrowName: "祭祀", spokenName: "小怪"),
-            new Skill("鍋蓋", 60, completionSpeech: "翔哥鍋蓋"),
+            new Skill("鍋蓋", 60, completionSpeech: "翔哥鍋蓋", allowsEarlyRestart: false),
             new Skill("煙霧彈", 60, spokenName: "煙霧", appearanceSpeech: "煙霧消失"),
             new PoisonMist(),
             new Skill("炎靈地獄", 15, narrowName: "炎靈", completionSpeech: "炎靈地獄", flashBeforeExpiry: false)

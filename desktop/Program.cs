@@ -1273,7 +1273,11 @@ namespace Artale.Desktop
 
         public void StartSkill(int index)
         {
-            bool started = State.Skills[index].Start(clock.ElapsedMilliseconds);
+            var skill = State.Skills[index];
+            long now = clock.ElapsedMilliseconds;
+            // An input at the deadline can start the next round after the completion alert is queued.
+            if (skill.Running && !skill.AllowsEarlyRestart) AdvanceAndSpeak(now);
+            bool started = skill.Start(now);
             if (index == TimerState.PoisonMistIndex)
                 notice.Text = started ? "已記錄一個毒霧。" : "毒霧庫存為 0，請等待回充。";
             RefreshBoth();
@@ -1298,7 +1302,13 @@ namespace Artale.Desktop
 
         private void Tick()
         {
-            var alerts = State.Advance(clock.ElapsedMilliseconds);
+            AdvanceAndSpeak(clock.ElapsedMilliseconds);
+            RefreshBoth();
+        }
+
+        private void AdvanceAndSpeak(long now)
+        {
+            var alerts = State.Advance(now);
             if (voice.Checked && alerts.Length > 0)
                 Speak(string.Join("。", alerts.Select(alert =>
                 {
@@ -1309,7 +1319,6 @@ namespace Artale.Desktop
                         default: return alert.Skill.WarningSpeech;
                     }
                 })));
-            RefreshBoth();
         }
 
         private void Speak(string message)
