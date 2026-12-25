@@ -2,7 +2,9 @@
 
 Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招式，以及主教鍋蓋、煙霧彈、毒霧和炎靈地獄。按一下快捷鍵或卡片即可啟動對應計時器。
 
-**[⬇️ 下載 Windows 安裝檔 v2.4.22（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.22/downloads/Artale-Arkarium-Desktop-Setup-2.4.22.exe)** · [📋 發行說明](https://github.com/Yueem/artale-arkarium-timer/releases/tag/v2.4.22)
+**[📦 下載 Windows 安裝包 v2.4.22（ZIP）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/main/downloads/Artale-Arkarium-Desktop-Setup-2.4.22.zip)** · **[⬇️ 下載 Windows 安裝檔 v2.4.22（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.22/downloads/Artale-Arkarium-Desktop-Setup-2.4.22.exe)** · [📋 發行說明](https://github.com/Yueem/artale-arkarium-timer/releases/tag/v2.4.22)
+
+下載 ZIP 後，解壓縮並執行裡面的 .exe 安裝檔。
 
 需要 **Windows 10／11** 與 **.NET Framework 4.8 或更新版本**。
 
