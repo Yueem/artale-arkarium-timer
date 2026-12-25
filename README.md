@@ -2,7 +2,7 @@
 
 Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招式，以及主教鍋蓋、煙霧彈、毒霧和炎靈地獄。按一下快捷鍵或卡片即可啟動對應計時器。
 
-**[⬇️ 下載 Windows 安裝檔 v2.4.24（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.24/downloads/Artale-Arkarium-Desktop-Setup-2.4.24.exe)** · [📋 發行說明](https://github.com/Yueem/artale-arkarium-timer/releases/tag/v2.4.24)
+**[⬇️ 下載 Windows 安裝檔 v2.4.25（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.25/downloads/Artale-Arkarium-Desktop-Setup-2.4.25.exe)** · [📋 發行說明](https://github.com/Yueem/artale-arkarium-timer/releases/tag/v2.4.25)
 
 需要 **Windows 10／11** 與 **.NET Framework 4.8 或更新版本**。
 
@@ -143,7 +143,7 @@ private void ApplyOpacity() => Opacity = transparency.Value / 100.0;
 
 ```powershell
 dotnet build desktop/Artale.Desktop.csproj -c Release
-makensis -WX -DVERSION=2.4.24 installer/desktop.nsi
+makensis -WX -DVERSION=2.4.25 installer/desktop.nsi
 ```
 
 更新安裝精靈按鈕的 C 原始碼後，可用下列指令重新編譯內附的 32 位元 Windows DLL，再執行上方的 NSIS 打包指令。
@@ -152,6 +152,6 @@ makensis -WX -DVERSION=2.4.24 installer/desktop.nsi
 zig cc -target x86-windows-gnu -O2 -shared -s installer/theme/desktop-wizard-theme.c -o installer/art/desktop-wizard-theme.dll -lcomctl32 -lgdi32 -luser32
 ```
 
-安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.24.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
+安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.25.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
 
 <sub>玩家製作的非官方工具。角色圖示由提供的阿卡伊農圖片改製。F5、F7 與 F8 使用提供的原始圖示，外框外的灰底已清理為透明。</sub>

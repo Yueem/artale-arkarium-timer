@@ -1109,8 +1109,8 @@ namespace Artale.Desktop
         private Size toolbarReference;
         private readonly Timer liftDelay = new Timer { Interval = 250 };
         private readonly Timer slideTimer = new Timer { Interval = 15 };
-        private readonly Timer editMotion = new Timer { Interval = 30 };
-        private int editMotionPhase;
+        private readonly Timer editMotion = new Timer { Interval = 16 };
+        private readonly Stopwatch editMotionClock = new Stopwatch();
         private (Control Card, Point From, Point To)[] slidingCards;
         private int slideStartedAt;
         private bool editingLayout;
@@ -1227,19 +1227,21 @@ namespace Artale.Desktop
             editStatus.Visible = enabled;
             foreach (var card in Cards) card.SetReorderMode(enabled);
             editMotion.Enabled = enabled && SystemInformation.IsMenuAnimationEnabled;
+            if (editMotion.Enabled) editMotionClock.Restart();
+            else editMotionClock.Reset();
             LayoutOverlay();
         }
 
         private void AnimateEditingCards()
         {
             if (liftWindow != null) return;
-            const int framesPerCycle = 14;
-            editMotionPhase = (editMotionPhase + 1) % framesPerCycle;
+            const double cycleMilliseconds = 250;
+            const double maximumTilt = 2.5;
+            double phase = (editMotionClock.Elapsed.TotalMilliseconds % cycleMilliseconds) / cycleMilliseconds * 2 * Math.PI;
             foreach (Control control in grid.Controls)
             {
                 if (!(control is SkillCard card) || card == pressedCard) continue;
-                double phase = (editMotionPhase + card.SkillIndex * 3) * (2 * Math.PI / framesPerCycle);
-                card.SetIconTilt((float)(5 * Math.Sin(phase)));
+                card.SetIconTilt((float)(maximumTilt * Math.Sin(phase + card.SkillIndex * 1.35)));
             }
         }
 

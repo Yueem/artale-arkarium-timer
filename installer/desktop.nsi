@@ -2,7 +2,7 @@ Unicode true
 !include "MUI2.nsh"
 
 !ifndef VERSION
-  !define VERSION "2.4.24"
+  !define VERSION "2.4.25"
 !endif
 !define BUILD_EXE "Artale-Arkarium-Desktop.exe"
 !ifdef PREVIEW
