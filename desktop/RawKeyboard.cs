@@ -93,7 +93,7 @@ namespace Artale.Desktop
             }
             if (pressed.ContainsKey(physicalKey)) return Keys.None;
             pressed.Add(physicalKey, key);
-            if (!Hotkeys.IsSupported(key) || IsDown(Keys.LWin, Keys.RWin)) return Keys.None;
+            if ((key != Keys.F12 && !Hotkeys.IsSupported(key)) || IsDown(Keys.LWin, Keys.RWin)) return Keys.None;
 
             if (IsDown(Keys.LShiftKey, Keys.RShiftKey)) key |= Keys.Shift;
             if (IsDown(Keys.LControlKey, Keys.RControlKey)) key |= Keys.Control;

@@ -2,7 +2,7 @@
 
 Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招式，以及主教鍋蓋、煙霧彈、毒霧和炎靈地獄。按一下快捷鍵或卡片即可啟動對應計時器。
 
-**[⬇️ 下載 Windows 安裝檔 v2.4.20（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.20/downloads/Artale-Arkarium-Desktop-Setup-2.4.20.exe)** · [📋 發行說明](https://github.com/Yueem/artale-arkarium-timer/releases/tag/v2.4.20)
+**[⬇️ 下載 Windows 安裝檔 v2.4.21（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.21/downloads/Artale-Arkarium-Desktop-Setup-2.4.21.exe)** · [📋 發行說明](https://github.com/Yueem/artale-arkarium-timer/releases/tag/v2.4.21)
 
 需要 **Windows 10／11** 與 **.NET Framework 4.8 或更新版本**。
 
@@ -29,6 +29,7 @@ Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招�
 | **豎排** | 卡片排成一欄，右半部顯示大秒數，左下顯示快捷鍵，控制列在底端。 |
 | **雙欄** | 卡片排成兩欄，右半部顯示大秒數，左下顯示快捷鍵，控制列在頂端。最後一列只有一張卡片時會填滿該列。 |
 
+- **卡片排序**　打開版型選單，選「編輯卡片順序」。長按卡片並拖到目標位置，看到框線後放開，再按「完成編輯」。橫排、豎排與雙欄各自記住順序。編輯時點卡片只用於排列。
 - **選擇招式**　用主視窗卡片右上角的眼睛按鈕切換浮窗顯示。隱藏後仍會倒數、播報及接收快捷鍵。
 - **調整透明度**　用滑桿在 30% 至 100% 間調整不透明度。聚焦滑桿後也可用方向鍵調整。版型和不透明度會在關閉浮窗時儲存。
 - **移動與縮放**　用控制列的拖曳把手移動，拖曳四邊或視窗角落縮放。文字會隨可用空間調整。十張全開時，橫排最小寬度約 776 px，豎排約 210 px（Windows 顯示縮放 100%）。
@@ -74,7 +75,7 @@ Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招�
 - **畫面提示**　F1–F8 最後 10 秒反色，最後 5 秒閃爍，最後 2 秒加快。毒霧與炎靈地獄在歸零時提醒。
 - **語音設定**　可用「語音提醒」開關播報。按「試聽」可播放「魅惑十秒」。Windows 缺少相容的中文語音時，程式會播放提示音。
 - **下一輪倒數**　歸零後停在等待狀態，等下一次實際出招或施放，再按對應鍵開始。
-- **視窗快捷鍵**　計時器取得焦點時，按 `F12` 重置所有倒數，按 `Pause` 停止目前倒數。
+- **全域重置**　按 `F12` 重置所有倒數，遊戲在前景時也可使用。計時器取得焦點時，可按 `Pause` 停止目前倒數。
 
 ## 💻 桌面版原始碼與打包
 
@@ -111,8 +112,15 @@ public void StartSkill(int index)
 
 ```csharp
 Keys key = keyboard.ReadPress(message.LParam);
-int index = editingHotkeys ? -1 : SkillForShortcut(key);
-if (index >= 0) StartSkill(index);
+if (!editingHotkeys)
+{
+    if (key == Keys.F12) Reset();
+    else
+    {
+        int index = SkillForShortcut(key);
+        if (index >= 0) StartSkill(index);
+    }
+}
 ```
 
 浮窗滑桿的值是百分比，`ApplyOpacity` 會轉成 WinForms 使用的 0–1 不透明度。
@@ -125,7 +133,7 @@ private void ApplyOpacity() => Opacity = transparency.Value / 100.0;
 
 ```powershell
 dotnet build desktop/Artale.Desktop.csproj -c Release
-makensis -WX -DVERSION=2.4.20 installer/desktop.nsi
+makensis -WX -DVERSION=2.4.21 installer/desktop.nsi
 ```
 
 更新安裝精靈按鈕的 C 原始碼後，可用下列指令重新編譯內附的 32 位元 Windows DLL，再執行上方的 NSIS 打包指令。
@@ -134,6 +142,6 @@ makensis -WX -DVERSION=2.4.20 installer/desktop.nsi
 zig cc -target x86-windows-gnu -O2 -shared -s installer/theme/desktop-wizard-theme.c -o installer/art/desktop-wizard-theme.dll -lcomctl32 -lgdi32 -luser32
 ```
 
-安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.20.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
+安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.21.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
 
 <sub>玩家製作的非官方工具。角色圖示由提供的阿卡伊農圖片改製。F5、F7 與 F8 使用提供的原始圖示，外框外的灰底已清理為透明。</sub>

@@ -24,9 +24,29 @@ namespace Artale.Desktop
 
         public static bool IsVisible(int mask, int index) => (mask & (1 << index)) != 0;
 
-        public static int[] VisibleIndices(int mask) =>
-            Enumerable.Range(0, TimerState.SkillCount).Where(index => IsVisible(mask, index))
-                .OrderBy(index => index == TimerState.PoisonMistIndex ? TimerState.SkillCount : index).ToArray();
+        private static readonly int[] DefaultOrder = Enumerable.Range(0, TimerState.SkillCount)
+            .OrderBy(index => index == TimerState.PoisonMistIndex ? TimerState.SkillCount : index).ToArray();
+
+        public static int[] VisibleIndices(int mask, int[] order = null) =>
+            (order ?? DefaultOrder).Where(index => IsVisible(mask, index)).ToArray();
+
+        public static int[] RestoreOrder(string[] stored) => (stored ?? Array.Empty<string>())
+            .Select(value => int.TryParse(value, out int index) ? index : -1)
+            .Where(index => index >= 0 && index < TimerState.SkillCount)
+            .Concat(DefaultOrder).Distinct().ToArray();
+
+        public static int[] MoveVisibleSkill(int[] order, int mask, int source, int target)
+        {
+            var visible = VisibleIndices(mask, order).ToList();
+            int from = visible.IndexOf(source);
+            int to = visible.IndexOf(target);
+            if (from < 0 || to < 0 || from == to) return order;
+
+            visible.RemoveAt(from);
+            visible.Insert(to, source);
+            int next = 0;
+            return order.Select(index => IsVisible(mask, index) ? visible[next++] : index).ToArray();
+        }
 
         public static int Columns(OverlayArrangement arrangement, int count)
         {

@@ -124,6 +124,27 @@ namespace Artale.Desktop
             TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis;
         private string previousLabel;
         private int[] poisonCooldowns = Array.Empty<int>();
+        private bool reorderMode;
+        private bool dropTarget;
+        private int? reorderPressedAt;
+        private Point reorderOrigin;
+
+        public int SkillIndex => index;
+        public event EventHandler ReorderRequested;
+
+        public void SetReorderMode(bool enabled)
+        {
+            reorderMode = enabled;
+            reorderPressedAt = null;
+            Cursor = enabled ? Cursors.SizeAll : Cursors.Default;
+        }
+
+        public void SetDropTarget(bool value)
+        {
+            if (dropTarget == value) return;
+            dropTarget = value;
+            Invalidate();
+        }
 
         public SkillCard(Skill skill, int index, bool compact, Action start)
         {
@@ -186,6 +207,41 @@ namespace Artale.Desktop
             Invalidate();
         }
 
+        protected override void OnClick(EventArgs e)
+        {
+            if (!reorderMode) base.OnClick(e);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (!reorderMode || e.Button != MouseButtons.Left) return;
+            reorderPressedAt = Environment.TickCount;
+            reorderOrigin = e.Location;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            if (!reorderPressedAt.HasValue || e.Button != MouseButtons.Left || !Capture ||
+                unchecked(Environment.TickCount - reorderPressedAt.Value) < 250) return;
+
+            Size threshold = SystemInformation.DragSize;
+            var bounds = new Rectangle(reorderOrigin.X - threshold.Width / 2,
+                reorderOrigin.Y - threshold.Height / 2, threshold.Width, threshold.Height);
+            if (bounds.Contains(e.Location)) return;
+
+            reorderPressedAt = null;
+            Capture = false;
+            ReorderRequested?.Invoke(this, EventArgs.Empty);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            reorderPressedAt = null;
+            base.OnMouseUp(e);
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -207,7 +263,8 @@ namespace Artale.Desktop
             }
             using (var outline = Theme.Rounded(bounds, compact ? 10 : 13))
             using (var fill = new LinearGradientBrush(bounds, fillStart, fillEnd, 32f))
-            using (var border = new Pen(Focused || skill.Running || due ? accent : Color.FromArgb(79, 58, 77)))
+            using (var border = new Pen(dropTarget ? Theme.Accent : Focused || skill.Running || due ? accent : Color.FromArgb(79, 58, 77),
+                dropTarget ? LogicalToDeviceUnits(2) : 1))
             {
                 g.FillPath(fill, outline);
                 g.DrawPath(border, outline);
@@ -882,7 +939,10 @@ namespace Artale.Desktop
             }
             switch (key)
             {
-                case Keys.F12: Controller.Reset(); return true;
+                case Keys.F12:
+                    if (!Controller.GlobalShortcutsEnabled && (message.LParam.ToInt64() & (1L << 30)) == 0)
+                        Controller.Reset();
+                    return true;
                 case Keys.Pause: Controller.Stop(); return true;
                 default: return base.ProcessCmdKey(ref message, key);
             }
@@ -927,6 +987,11 @@ namespace Artale.Desktop
         private Font toolbarFont;
         private float toolbarScale;
         private Size toolbarReference;
+        private const string CardDragFormat = "Artale.OverlayCard";
+        private bool editingLayout;
+        private SkillCard draggedCard;
+        private SkillCard dropTarget;
+        private SkillCard droppedOn;
 
         public OverlayWindow(TimerState state, MainWindow main) : base(state, main, true)
         {
@@ -943,10 +1008,19 @@ namespace Artale.Desktop
             layout = new Panel { Dock = DockStyle.Fill };
             grid = new Panel();
             layout.Controls.Add(grid);
+            AttachDropTarget(grid);
+            foreach (var card in Cards)
+            {
+                AttachDropTarget(card);
+                card.ReorderRequested += DragCard;
+            }
 
             var layoutMenu = Theme.CreateMenu();
             layoutButton = Theme.Button(ArrangementNames[(int)arrangement] + " ▾", () =>
-                layoutMenu.Show(layoutButton, new Point(0, layoutButton.Height)));
+            {
+                if (editingLayout) SetLayoutEditing(false);
+                else layoutMenu.Show(layoutButton, new Point(0, layoutButton.Height));
+            });
             layoutButton.AccessibleName = "浮窗排版";
             layoutButton.AccessibleDescription = ArrangementNames[(int)arrangement];
             for (int i = 0; i < ArrangementNames.Length; i++)
@@ -957,17 +1031,19 @@ namespace Artale.Desktop
                 {
                     if (mode == arrangement) return;
                     arrangement = mode;
-                    foreach (ToolStripMenuItem item in layoutMenu.Items) item.Checked = item == option;
+                    foreach (var item in layoutMenu.Items.OfType<ToolStripMenuItem>()) item.Checked = item == option;
                     layoutButton.Text = ArrangementNames[(int)mode] + " ▾";
                     layoutButton.AccessibleDescription = ArrangementNames[(int)mode];
                     ApplyArrangement(initial: false);
                 };
                 layoutMenu.Items.Add(option);
             }
+            layoutMenu.Items.Add(new ToolStripSeparator());
+            layoutMenu.Items.Add("編輯卡片順序", null, (sender, args) => SetLayoutEditing(true));
             toolbar.FontChanged += (sender, args) => layoutMenu.Font = toolbar.Font;
             var hint = new ToolTip();
             hint.SetToolTip(transparency, "浮窗不透明度（30%–100%）");
-            hint.SetToolTip(layoutButton, "切換橫排、豎排或雙欄");
+            hint.SetToolTip(layoutButton, "切換版型或編輯卡片順序");
             toolbar.Disposed += (sender, args) => { hint.Dispose(); layoutMenu.Dispose(); };
             var menu = Theme.CreateMenu();
             menu.Items.Add("全部重置（F12）", null, (sender, args) => main.Reset());
@@ -1006,6 +1082,87 @@ namespace Artale.Desktop
 
         public void RefreshVisibleSkills() => ApplyArrangement(initial: false);
 
+        private void SetLayoutEditing(bool enabled)
+        {
+            editingLayout = enabled;
+            layoutButton.Text = enabled ? "完成編輯" : ArrangementNames[(int)arrangement] + " ▾";
+            layoutButton.AccessibleDescription = enabled ? "長按並拖曳卡片排序" : ArrangementNames[(int)arrangement];
+            foreach (var card in Cards) card.SetReorderMode(enabled);
+            LayoutOverlay();
+        }
+
+        protected override bool ProcessCmdKey(ref Message message, Keys key)
+        {
+            if (!editingLayout || key != Keys.Escape) return base.ProcessCmdKey(ref message, key);
+            SetLayoutEditing(false);
+            return true;
+        }
+
+        private void AttachDropTarget(Control control)
+        {
+            control.AllowDrop = true;
+            control.DragEnter += UpdateCardDrop;
+            control.DragOver += UpdateCardDrop;
+            control.DragLeave += (sender, args) => HighlightDropTarget(null);
+            control.DragDrop += (sender, args) =>
+            {
+                UpdateCardDrop(sender, args);
+                droppedOn = dropTarget;
+            };
+        }
+
+        private void UpdateCardDrop(object sender, DragEventArgs args)
+        {
+            args.Effect = DragDropEffects.None;
+            SkillCard target = null;
+            if (editingLayout && draggedCard != null && args.Data.GetDataPresent(CardDragFormat, false))
+            {
+                Point location = grid.PointToClient(new Point(args.X, args.Y));
+                int count = grid.Controls.Count;
+                int columns = OverlayLayout.Columns(arrangement, count);
+                for (int i = 0; i < count; i++)
+                {
+                    if (!OverlayLayout.CardBounds(grid.ClientSize, count, columns, i).Contains(location)) continue;
+                    target = grid.Controls[i] as SkillCard;
+                    break;
+                }
+            }
+            if (target == draggedCard) target = null;
+            if (target != null) args.Effect = DragDropEffects.Move;
+            HighlightDropTarget(target);
+        }
+
+        private void HighlightDropTarget(SkillCard target)
+        {
+            if (dropTarget == target) return;
+            dropTarget?.SetDropTarget(false);
+            dropTarget = target;
+            dropTarget?.SetDropTarget(true);
+        }
+
+        private void DragCard(object sender, EventArgs args)
+        {
+            if (!editingLayout || draggedCard != null || grid.Controls.Count < 2) return;
+            var source = (SkillCard)sender;
+            draggedCard = source;
+            droppedOn = null;
+            try
+            {
+                var data = new DataObject(CardDragFormat, source.SkillIndex.ToString());
+                if (source.DoDragDrop(data, DragDropEffects.Move) != DragDropEffects.Move || droppedOn == null) return;
+                main.MoveOverlaySkill(arrangement, source.SkillIndex, droppedOn.SkillIndex);
+                int[] visible = main.VisibleOverlaySkills(arrangement);
+                for (int i = 0; i < visible.Length; i++) grid.Controls.SetChildIndex(Cards[visible[i]], i);
+                LayoutCards();
+            }
+            finally
+            {
+                draggedCard = null;
+                droppedOn = null;
+                HighlightDropTarget(null);
+            }
+        }
+
         private void LayoutOverlay()
         {
             int inset = LogicalToDeviceUnits(5);
@@ -1034,7 +1191,7 @@ namespace Artale.Desktop
         {
             var mode = arrangement;
             Rectangle workArea = (initial ? Screen.FromControl(main) : Screen.FromControl(this)).WorkingArea;
-            int[] visible = OverlayLayout.VisibleIndices(main.OverlaySkillMask);
+            int[] visible = main.VisibleOverlaySkills(mode);
             Size preferred = LogicalToDeviceUnits(OverlayLayout.PreferredSize(mode, visible.Length));
             toolbarReference = preferred;
             Size minimum = LogicalToDeviceUnits(OverlayLayout.MinimumSize(mode, visible.Length));
@@ -1130,6 +1287,8 @@ namespace Artale.Desktop
         private bool editingHotkeys;
         private Keys[] bindings = ReadBindings();
         public int OverlaySkillMask { get; private set; } = ReadOverlaySkillMask();
+        private readonly int[][] overlaySkillOrders = Enum.GetValues(typeof(OverlayArrangement)).Cast<OverlayArrangement>()
+            .Select(mode => OverlayLayout.RestoreOrder(ReadStringArraySetting(OverlaySkillOrderKey(mode)))).ToArray();
         private string[] shortcutLabels;
         private OverlayWindow overlay;
         private SpeechSynthesizer synthesizer;
@@ -1363,6 +1522,20 @@ namespace Artale.Desktop
 
         public bool IsSkillShownInOverlay(int index) => OverlayLayout.IsVisible(OverlaySkillMask, index);
 
+        internal int[] VisibleOverlaySkills(OverlayArrangement mode) =>
+            OverlayLayout.VisibleIndices(OverlaySkillMask, overlaySkillOrders[(int)mode]);
+
+        internal void MoveOverlaySkill(OverlayArrangement mode, int source, int target)
+        {
+            int[] order = overlaySkillOrders[(int)mode];
+            int[] updated = OverlayLayout.MoveVisibleSkill(order, OverlaySkillMask, source, target);
+            if (updated == order) return;
+            overlaySkillOrders[(int)mode] = updated;
+            SaveSetting(OverlaySkillOrderKey(mode), updated.Select(index => index.ToString()).ToArray());
+        }
+
+        private static string OverlaySkillOrderKey(OverlayArrangement mode) => "OverlaySkillOrder" + mode;
+
         public void ToggleOverlaySkill(int index)
         {
             OverlaySkillMask ^= 1 << index;
@@ -1408,18 +1581,21 @@ namespace Artale.Desktop
                 0, OverlayLayout.AllSkillsMask);
         }
 
-        private static Keys[] ReadBindings()
+        private static Keys[] ReadBindings() =>
+            Hotkeys.RestoreBindings(ReadStringArraySetting(SkillKeysKey) ?? ReadStringArraySetting("SkillKeys"));
+
+        private static string[] ReadStringArraySetting(string name)
         {
             try
             {
                 using (var key = Registry.CurrentUser.OpenSubKey(SettingsPath))
                 {
-                    return Hotkeys.RestoreBindings(key?.GetValue(SkillKeysKey) as string[] ?? key?.GetValue("SkillKeys") as string[]);
+                    return key?.GetValue(name) as string[];
                 }
             }
             catch (UnauthorizedAccessException) {}
             catch (System.Security.SecurityException) {}
-            return Hotkeys.Defaults();
+            return null;
         }
 
         internal bool SaveSetting(string name, object value)
@@ -1480,8 +1656,15 @@ namespace Artale.Desktop
             if (message.Msg == RawKeyboard.InputMessage && keyboard.Enabled)
             {
                 Keys key = keyboard.ReadPress(message.LParam);
-                int index = editingHotkeys ? -1 : SkillForShortcut(key);
-                if (index >= 0) StartSkill(index);
+                if (!editingHotkeys)
+                {
+                    if (key == Keys.F12) Reset();
+                    else
+                    {
+                        int index = SkillForShortcut(key);
+                        if (index >= 0) StartSkill(index);
+                    }
+                }
             }
             else if (message.Msg == RawKeyboard.DeviceChangeMessage && keyboard.Enabled)
                 keyboard.DeviceChanged(message.WParam, message.LParam);
