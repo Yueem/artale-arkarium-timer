@@ -118,7 +118,8 @@ namespace Artale.Desktop
         {
             double width = Math.Max(1, size.Width) / (double)preferred.Width;
             double height = Math.Max(1, size.Height) / (double)preferred.Height;
-            return (float)Math.Max(.85, Math.Min(1.35, Math.Round(Math.Sqrt(width * height) * 20) / 20));
+            double scale = .88 * Math.Sqrt(width * height);
+            return (float)Math.Max(.8, Math.Min(1.1, Math.Round(scale * 20) / 20));
         }
 
         public static Size PreferredSize(OverlayArrangement arrangement, int count)

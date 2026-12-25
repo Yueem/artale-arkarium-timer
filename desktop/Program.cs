@@ -121,7 +121,8 @@ namespace Artale.Desktop
         private readonly Font[] numberFonts;
         public OverlayArrangement Arrangement { get; set; }
         private const TextFormatFlags CardText = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine |
-            TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis;
+            TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.PreserveGraphicsClipping |
+            TextFormatFlags.PreserveGraphicsTranslateTransform;
         private string previousLabel;
         private int[] poisonCooldowns = Array.Empty<int>();
         private bool reorderMode;
@@ -130,6 +131,7 @@ namespace Artale.Desktop
         private Point reorderOrigin;
 
         public int SkillIndex => index;
+        public bool UseSeparateReadout { get; set; }
         public event EventHandler ReorderRequested;
 
         public void SetReorderMode(bool enabled)
@@ -242,9 +244,13 @@ namespace Artale.Desktop
             base.OnMouseUp(e);
         }
 
-        protected override void OnPaint(PaintEventArgs e)
+        protected override void OnPaint(PaintEventArgs e) => DrawCard(e.Graphics, false);
+
+        public void DrawOverlayReadout(Graphics graphics) => DrawCard(graphics, true);
+
+        private void DrawCard(Graphics g, bool readoutOnly)
         {
-            var g = e.Graphics;
+            bool drawReadout = readoutOnly || !UseSeparateReadout;
             int width = ClientSize.Width, height = ClientSize.Height;
             if (width < 40 || height < (compact ? 34 : 45)) return;
             bool imminent = skill.Imminent;
@@ -252,7 +258,7 @@ namespace Artale.Desktop
             Color tone = Theme.SkillColors[index];
             Color accent = imminent || due ? Theme.Accent : tone;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            if (compact) g.Clear(Theme.Background);
+            if (compact && !readoutOnly) g.Clear(Theme.Background);
             var bounds = new Rectangle(1, 1, width - 3, height - 3);
             Color fillStart = imminent ? Color.FromArgb(86, 44, 38) : Color.FromArgb(47, 36, 51);
             Color fillEnd = Theme.Background;
@@ -261,18 +267,21 @@ namespace Artale.Desktop
                 fillStart = Color.FromArgb(228, fillStart);
                 fillEnd = Color.FromArgb(218, fillEnd);
             }
-            using (var outline = Theme.Rounded(bounds, compact ? 10 : 13))
-            using (var fill = new LinearGradientBrush(bounds, fillStart, fillEnd, 32f))
-            using (var border = new Pen(dropTarget ? Theme.Accent : Focused || skill.Running || due ? accent : Color.FromArgb(79, 58, 77),
-                dropTarget ? LogicalToDeviceUnits(2) : 1))
+            if (!readoutOnly)
             {
-                g.FillPath(fill, outline);
-                g.DrawPath(border, outline);
+                using (var outline = Theme.Rounded(bounds, compact ? 10 : 13))
+                using (var fill = new LinearGradientBrush(bounds, fillStart, fillEnd, 32f))
+                using (var border = new Pen(dropTarget ? Theme.Accent : Focused || skill.Running || due ? accent : Color.FromArgb(79, 58, 77),
+                    dropTarget ? LogicalToDeviceUnits(2) : 1))
+                {
+                    g.FillPath(fill, outline);
+                    g.DrawPath(border, outline);
+                }
             }
 
             if (poisonMist != null)
             {
-                DrawPoisonMist(g, tone);
+                DrawPoisonMist(g, tone, readoutOnly, drawReadout);
                 return;
             }
 
@@ -280,7 +289,7 @@ namespace Artale.Desktop
             if (compact) UpdateOverlayFonts(layout.TextScale);
             var title = layout.Title;
             if (!compact) title.Width = Math.Max(0, title.Width - LogicalToDeviceUnits(30));
-            if (layout.Symbol.Width > 0)
+            if (!readoutOnly && layout.Symbol.Width > 0)
             {
                 var symbol = layout.Symbol;
                 bool isSmokeBomb = index == TimerState.SmokeBombIndex;
@@ -304,14 +313,14 @@ namespace Artale.Desktop
             Color statusColor = skill.Running || due ? accent : Theme.Muted;
             string displayedName = layout.Narrow ? skill.NarrowName : compact ? skill.CompactName : skill.Name;
             Font nameFont = layout.Narrow ? detailFont : titleFont;
-            if (compact)
+            if (compact && drawReadout)
             {
                 bool stopped = !skill.Running && !skill.IsIdle && !due;
                 string description = stopped ? (layout.Narrow ? "停" : "已停止") : "";
                 DrawSkillHeading(g, title, displayedName, nameFont, description, detailFont,
-                    statusColor, LogicalToDeviceUnits(layout.Narrow ? 2 : 5));
+                    statusColor, LogicalToDeviceUnits(layout.Narrow ? 2 : 5), tone);
             }
-            else
+            else if (!compact)
             {
                 TextRenderer.DrawText(g, displayedName, nameFont, title, Theme.Text, CardText);
             }
@@ -319,16 +328,16 @@ namespace Artale.Desktop
             var alignment = layout.Stacked ? TextFormatFlags.HorizontalCenter :
                 compact ? TextFormatFlags.Right : TextFormatFlags.Left;
             var readout = layout.Number;
-            Color secondsColor = imminent ? accent : Theme.Text;
-            if (inverted && readout.Width > LogicalToDeviceUnits(6) && readout.Height > LogicalToDeviceUnits(6))
+            Color secondsColor = imminent ? accent : compact ? NeonText(tone) : Theme.Text;
+            if (drawReadout && inverted && readout.Width > LogicalToDeviceUnits(6) && readout.Height > LogicalToDeviceUnits(6))
             {
                 using (var path = Theme.Rounded(readout, LogicalToDeviceUnits(5)))
                 using (var fill = new SolidBrush(Theme.Accent))
                     g.FillPath(fill, path);
                 secondsColor = Theme.Background;
             }
-            float secondsSize = DrawRemaining(g, readout, secondsColor, alignment);
-            if (layout.Shortcut.Width > 0 && layout.Shortcut.Height > 0)
+            float secondsSize = drawReadout ? DrawRemaining(g, readout, secondsColor, alignment) : 0;
+            if (drawReadout && layout.Shortcut.Width > 0 && layout.Shortcut.Height > 0)
             {
                 if (compact && Arrangement == OverlayArrangement.Horizontal && secondsSize > 0)
                 {
@@ -345,6 +354,7 @@ namespace Artale.Desktop
                 TextRenderer.DrawText(g, status, detailFont, layout.Status,
                     statusColor, CardText | TextFormatFlags.Right);
             }
+            if (readoutOnly) return;
             var track = layout.Track;
             using (var path = Theme.Rounded(track, 2))
             using (var brush = new SolidBrush(Color.FromArgb(73, 56, 75)))
@@ -358,7 +368,7 @@ namespace Artale.Desktop
             }
         }
 
-        private void DrawPoisonMist(Graphics graphics, Color tone)
+        private void DrawPoisonMist(Graphics graphics, Color tone, bool readoutOnly, bool drawReadout)
         {
             float scale = CardLayout.PoisonMistTextScale(ClientSize, DeviceDpi, compact, Arrangement);
             if (poisonMistFont == null || poisonMistTextScale != scale)
@@ -376,14 +386,18 @@ namespace Artale.Desktop
             int badgeSize = Math.Min(ScaleText(compact ? 14 : 18), textHeight);
             int badgeRight = ClientSize.Width - inset - (compact ? 0 : LogicalToDeviceUnits(38));
             var badge = new Rectangle(badgeRight - badgeSize, compact ? inset : LogicalToDeviceUnits(7), badgeSize, badgeSize);
-            using (var path = Theme.Rounded(badge, badgeSize / 2))
-            using (var fill = new SolidBrush(Color.FromArgb(28, 49, 32)))
-            using (var outline = new Pen(tone))
+            if (drawReadout)
             {
-                graphics.FillPath(fill, path);
-                graphics.DrawPath(outline, path);
+                using (var path = Theme.Rounded(badge, badgeSize / 2))
+                using (var fill = new SolidBrush(Color.FromArgb(28, 49, 32)))
+                using (var outline = new Pen(tone))
+                {
+                    graphics.FillPath(fill, path);
+                    graphics.DrawPath(outline, path);
+                }
+                DrawFittedText(graphics, badge, poisonMist.Available.ToString(), poisonMistFont,
+                    compact ? NeonText(tone) : Theme.Text, TextFormatFlags.HorizontalCenter);
             }
-            DrawFittedText(graphics, badge, poisonMist.Available.ToString(), poisonMistFont, Theme.Text, TextFormatFlags.HorizontalCenter);
 
             int headerWidth = badge.Left - gap - inset;
             var heading = new Rectangle(inset, inset, headerWidth, textHeight);
@@ -396,11 +410,13 @@ namespace Artale.Desktop
             if (iconSize > 0)
             {
                 var icon = new Rectangle(heading.Left, heading.Top + (textHeight - iconSize) / 2, iconSize, iconSize);
-                DrawSkillIcon(graphics, icon);
+                if (!readoutOnly) DrawSkillIcon(graphics, icon);
                 titleLeft = icon.Right + gap;
             }
             var title = new Rectangle(titleLeft, heading.Top, Math.Max(0, titleRight - titleLeft), textHeight);
-            DrawFittedText(graphics, title, skill.Name, poisonMistFont, Theme.Text, TextFormatFlags.Left);
+            if (!drawReadout) return;
+
+            DrawFittedText(graphics, title, skill.Name, poisonMistFont, compact ? NeonText(tone) : Theme.Text, TextFormatFlags.Left);
             var key = new Rectangle(heading.Right - keyWidth, separateKey ? heading.Bottom : heading.Top, keyWidth, textHeight);
             DrawFittedShortcut(graphics, key, poisonMistFont, tone);
 
@@ -420,7 +436,7 @@ namespace Artale.Desktop
                     using (var path = Theme.Rounded(slot, gap)) graphics.FillPath(fill, path);
                     bool active = i < poisonCooldowns.Length;
                     string text = active ? poisonCooldowns[i].ToString() : "–";
-                    DrawFittedText(graphics, slot, text, poisonMistFont, active ? tone : Theme.Muted, TextFormatFlags.HorizontalCenter);
+                    DrawFittedText(graphics, slot, text, poisonMistFont, active ? (compact ? NeonText(tone) : tone) : Theme.Muted, TextFormatFlags.HorizontalCenter);
                 }
             }
         }
@@ -452,13 +468,14 @@ namespace Artale.Desktop
         }
 
         private static void DrawSkillHeading(Graphics graphics, Rectangle bounds, string name, Font nameFont,
-            string description, Font descriptionFont, Color statusColor, int gap)
+            string description, Font descriptionFont, Color statusColor, int gap, Color tone)
         {
             if (bounds.Width <= 0 || bounds.Height <= 0) return;
             if (description.Length == 0) gap = 0;
             if (bounds.Width <= gap) return;
             const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter |
-                TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
+                TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.PreserveGraphicsClipping |
+                TextFormatFlags.PreserveGraphicsTranslateTransform;
             var unlimited = new Size(int.MaxValue, int.MaxValue);
             int Measure(string text, Font font) => text.Length == 0 ? 0 :
                 TextRenderer.MeasureText(graphics, text, font, unlimited, flags).Width + 2;
@@ -468,9 +485,9 @@ namespace Artale.Desktop
             if (nameWidth + gap + descriptionWidth <= bounds.Width)
             {
                 var heading = CardLayout.SplitHeading(bounds, nameWidth, descriptionWidth, gap);
-                TextRenderer.DrawText(graphics, name, nameFont, heading.Name, Theme.Text, flags);
+                DrawOutlinedText(graphics, name, nameFont, heading.Name, NeonText(tone), flags);
                 if (description.Length > 0)
-                    TextRenderer.DrawText(graphics, description, descriptionFont, heading.Description, statusColor, flags);
+                    DrawOutlinedText(graphics, description, descriptionFont, heading.Description, statusColor, flags);
                 return;
             }
 
@@ -479,9 +496,9 @@ namespace Artale.Desktop
             using (var fittedStatus = new Font(descriptionFont.FontFamily, Math.Max(1, descriptionFont.SizeInPoints * scale * .94f), descriptionFont.Style))
             {
                 var heading = CardLayout.SplitHeading(bounds, Measure(name, fittedName), Measure(description, fittedStatus), gap);
-                TextRenderer.DrawText(graphics, name, fittedName, heading.Name, Theme.Text, flags);
+                DrawOutlinedText(graphics, name, fittedName, heading.Name, NeonText(tone), flags);
                 if (description.Length > 0)
-                    TextRenderer.DrawText(graphics, description, fittedStatus, heading.Description, statusColor, flags);
+                    DrawOutlinedText(graphics, description, fittedStatus, heading.Description, statusColor, flags);
             }
         }
 
@@ -501,7 +518,7 @@ namespace Artale.Desktop
         private void DrawFittedShortcut(Graphics graphics, Rectangle bounds, Font font, Color color) =>
             DrawFittedText(graphics, bounds, shortcut, font, color, TextFormatFlags.HorizontalCenter);
 
-        private static void DrawFittedText(Graphics graphics, Rectangle bounds, string text, Font font, Color color,
+        private void DrawFittedText(Graphics graphics, Rectangle bounds, string text, Font font, Color color,
             TextFormatFlags alignment)
         {
             if (bounds.Width <= 0 || bounds.Height <= 0 || text.Length == 0) return;
@@ -509,7 +526,7 @@ namespace Artale.Desktop
             Size measured = TextRenderer.MeasureText(graphics, text, font, new Size(int.MaxValue, int.MaxValue), flags);
             if (measured.Width <= bounds.Width && measured.Height <= bounds.Height)
             {
-                TextRenderer.DrawText(graphics, text, font, bounds, color, flags);
+                DrawCardText(graphics, text, font, bounds, color, flags);
                 return;
             }
 
@@ -517,7 +534,34 @@ namespace Artale.Desktop
                 bounds.Height / (float)Math.Max(1, measured.Height));
             float adjustedSize = Math.Max(4, font.SizeInPoints * scale * .94f);
             using (var fitted = new Font(font.FontFamily, adjustedSize, font.Style))
-                TextRenderer.DrawText(graphics, text, fitted, bounds, color, flags);
+                DrawCardText(graphics, text, fitted, bounds, color, flags);
+        }
+
+        private static Color NeonText(Color tone) =>
+            Color.FromArgb((tone.R + 255) / 2, (tone.G + 255) / 2, (tone.B + 255) / 2);
+
+        private void DrawCardText(Graphics graphics, string text, Font font, Rectangle bounds, Color color, TextFormatFlags flags)
+        {
+            if (compact && color != Theme.Background)
+                DrawOutlinedText(graphics, text, font, bounds, color, flags);
+            else
+                TextRenderer.DrawText(graphics, text, font, bounds, color, flags);
+        }
+
+        private static void DrawOutlinedText(Graphics graphics, string text, Font font, Rectangle bounds, Color color, TextFormatFlags flags)
+        {
+            const TextFormatFlags outlineFlags = TextFormatFlags.PreserveGraphicsClipping | TextFormatFlags.PreserveGraphicsTranslateTransform;
+            var shadow = Color.FromArgb(24, 18, 29);
+            var edge = bounds;
+            edge.Offset(-1, 0);
+            TextRenderer.DrawText(graphics, text, font, edge, shadow, flags | outlineFlags);
+            edge.Offset(2, 0);
+            TextRenderer.DrawText(graphics, text, font, edge, shadow, flags | outlineFlags);
+            edge.Offset(-1, 1);
+            TextRenderer.DrawText(graphics, text, font, edge, shadow, flags | outlineFlags);
+            edge.Offset(0, -2);
+            TextRenderer.DrawText(graphics, text, font, edge, shadow, flags | outlineFlags);
+            TextRenderer.DrawText(graphics, text, font, bounds, color, flags | outlineFlags);
         }
 
         private void UpdateOverlayFonts(float scale)
@@ -539,7 +583,8 @@ namespace Artale.Desktop
         {
             if (bounds.Width < 1 || bounds.Height < 1) return 0;
             var flags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter |
-                TextFormatFlags.NoPrefix | TextFormatFlags.PreserveGraphicsClipping;
+                TextFormatFlags.NoPrefix | TextFormatFlags.PreserveGraphicsClipping |
+                TextFormatFlags.PreserveGraphicsTranslateTransform;
             flags |= alignment;
             var unconstrained = new Size(int.MaxValue, int.MaxValue);
             string remaining = skill.Remaining.ToString();
@@ -549,7 +594,7 @@ namespace Artale.Desktop
             {
                 Size fit = TextRenderer.MeasureText(graphics, sample, font, unconstrained, flags);
                 if (fit.Width > bounds.Width || fit.Height > bounds.Height) continue;
-                TextRenderer.DrawText(graphics, remaining, font, bounds, color, flags);
+                DrawCardText(graphics, remaining, font, bounds, color, flags);
                 return font.SizeInPoints;
             }
 
@@ -559,13 +604,13 @@ namespace Artale.Desktop
                 bounds.Height / (float)Math.Max(1, measured.Height));
             if (scale >= 1)
             {
-                TextRenderer.DrawText(graphics, remaining, smallest, bounds, color, flags);
+                DrawCardText(graphics, remaining, smallest, bounds, color, flags);
                 return smallest.SizeInPoints;
             }
 
             float adjustedSize = Math.Max(1, smallest.SizeInPoints * scale * .9f);
             using (var fitted = new Font(smallest.FontFamily, adjustedSize, smallest.Style))
-                TextRenderer.DrawText(graphics, remaining, fitted, bounds, color, flags);
+                DrawCardText(graphics, remaining, fitted, bounds, color, flags);
             return adjustedSize;
         }
 
@@ -972,6 +1017,7 @@ namespace Artale.Desktop
         private readonly Panel layout;
         private readonly Panel grid;
         private readonly Panel toolbar = new Panel();
+        private readonly OverlayReadoutWindow readoutWindow;
         private readonly Button layoutButton;
         private readonly Button actions;
         private readonly Label dragHandle;
@@ -1003,16 +1049,20 @@ namespace Artale.Desktop
 
             arrangement = (OverlayArrangement)MainWindow.ReadIntSetting("OverlayArrangement", 0, 0, 2);
             transparency.Value = MainWindow.ReadIntSetting("OverlayOpacity", 100, OverlayOpacitySlider.Minimum, OverlayOpacitySlider.Maximum);
-            ApplyOpacity();
 
             layout = new Panel { Dock = DockStyle.Fill };
             grid = new Panel();
+            readoutWindow = new OverlayReadoutWindow(grid);
             layout.Controls.Add(grid);
             AttachDropTarget(grid);
             foreach (var card in Cards)
             {
                 AttachDropTarget(card);
                 card.ReorderRequested += DragCard;
+                card.Invalidated += (sender, args) =>
+                {
+                    if (readoutWindow.Visible && card.Parent == grid) readoutWindow.Invalidate(card.Bounds);
+                };
             }
 
             var layoutMenu = Theme.CreateMenu();
@@ -1063,7 +1113,7 @@ namespace Artale.Desktop
             foreach (var button in new[] { layoutButton, actions })
             {
                 button.AutoSize = false;
-                button.Padding = new Padding(4, 2, 4, 2);
+                button.Padding = new Padding(3, 1, 3, 1);
             }
             toolbar.Controls.AddRange(new Control[] { layoutButton, transparency, actions, dragHandle, closeButton });
             layout.Controls.Add(toolbar);
@@ -1075,6 +1125,7 @@ namespace Artale.Desktop
                 // Reapply pixel bounds after the first per-display DPI layout pass.
                 ApplyArrangement(initial: true);
                 AddResizeGrip();
+                ApplyOpacity();
             };
             transparency.ValueChanged += (sender, args) => ApplyOpacity();
             RefreshTimers(main.ElapsedMilliseconds);
@@ -1166,7 +1217,7 @@ namespace Artale.Desktop
         private void LayoutOverlay()
         {
             int inset = LogicalToDeviceUnits(5);
-            int gap = LogicalToDeviceUnits(4);
+            int gap = LogicalToDeviceUnits(3);
             int width = layout.ClientSize.Width - 2 * inset;
             int height = layout.ClientSize.Height - 2 * inset;
             if (width <= 0 || height <= 0 || toolbarReference.Width <= 0) return;
@@ -1174,8 +1225,9 @@ namespace Artale.Desktop
             UpdateToolbarFont();
             int ScaleToolbar(int value) => LogicalToDeviceUnits((int)Math.Round(value * toolbarScale));
             var tools = OverlayLayout.ToolbarBounds(width, layoutButton.GetPreferredSize(Size.Empty),
-                new Size(ScaleToolbar(120), ScaleToolbar(30)), actions.GetPreferredSize(Size.Empty),
-                LogicalToDeviceUnits(new Size(18, 27)), LogicalToDeviceUnits(new Size(27, 27)), gap, ScaleToolbar(84));
+                new Size(Math.Max(ScaleToolbar(110), transparency.MinimumUsableWidth), ScaleToolbar(26)),
+                actions.GetPreferredSize(Size.Empty), LogicalToDeviceUnits(new Size(14, 23)),
+                LogicalToDeviceUnits(new Size(23, 23)), gap, transparency.MinimumUsableWidth);
             var content = OverlayLayout.ContentBounds(new Rectangle(inset, inset, width, height), arrangement, tools.Height, gap);
             toolbar.Bounds = content.Toolbar;
             layoutButton.Bounds = tools.Mode;
@@ -1242,9 +1294,43 @@ namespace Artale.Desktop
                 grid.Controls[i].SetBounds(cell.X + insetX, cell.Y + insetY,
                     Math.Max(0, cell.Width - 2 * insetX), Math.Max(0, cell.Height - 2 * insetY));
             }
+            PositionReadoutWindow();
         }
 
-        private void ApplyOpacity() => Opacity = transparency.Value / 100.0;
+        protected override void OnLocationChanged(EventArgs e)
+        {
+            base.OnLocationChanged(e);
+            PositionReadoutWindow();
+        }
+
+        private void PositionReadoutWindow()
+        {
+            if (readoutWindow?.Visible != true) return;
+            readoutWindow.Bounds = grid.RectangleToScreen(grid.ClientRectangle);
+            readoutWindow.Invalidate();
+        }
+
+        private void ApplyOpacity()
+        {
+            bool separate = transparency.Value < OverlayOpacitySlider.Maximum;
+            Opacity = transparency.Value / 100.0;
+            if (separate && !readoutWindow.Visible)
+            {
+                readoutWindow.Bounds = grid.RectangleToScreen(grid.ClientRectangle);
+                readoutWindow.Show(this);
+            }
+            else if (!separate && readoutWindow.Visible)
+            {
+                readoutWindow.Hide();
+            }
+
+            foreach (var card in Cards)
+            {
+                if (card.UseSeparateReadout == separate) continue;
+                card.UseSeparateReadout = separate;
+                card.Invalidate();
+            }
+        }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
@@ -1256,6 +1342,7 @@ namespace Artale.Desktop
         {
             if (disposing)
             {
+                readoutWindow.Dispose();
                 // Filtering detaches hidden cards. The form only disposes controls still in its tree.
                 foreach (var card in Cards)
                     if (card.Parent == null) card.Dispose();

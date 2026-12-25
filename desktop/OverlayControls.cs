@@ -33,8 +33,6 @@ namespace Artale.Desktop
             AccessibleName = "浮窗不透明度";
             AccessibleRole = AccessibleRole.Slider;
             TabStop = true;
-            Size = new Size(120, 30);
-            Margin = new Padding(0, 0, 7, 3);
             Cursor = Cursors.Hand;
             SetStyle(ControlStyles.Selectable | ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                 ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
@@ -55,8 +53,11 @@ namespace Artale.Desktop
         }
 
         private int LabelWidth => TextRenderer.MeasureText("100%", Font).Width;
-        private int TrackStart => LogicalToDeviceUnits(12);
-        private int TrackLength => Math.Max(1, Width - TrackStart - LabelWidth - LogicalToDeviceUnits(12));
+        private int TrackStart => LogicalToDeviceUnits(8);
+        private int SliderChromeWidth => TrackStart + LabelWidth + LogicalToDeviceUnits(11);
+        private int TrackLength => Math.Max(1, Width - SliderChromeWidth);
+
+        public int MinimumUsableWidth => SliderChromeWidth + LogicalToDeviceUnits(30);
 
         protected override AccessibleObject CreateAccessibilityInstance() => new SliderAccessibleObject(this);
 
@@ -85,7 +86,7 @@ namespace Artale.Desktop
                 int radius = LogicalToDeviceUnits(4);
                 g.FillEllipse(knob, thumb - radius, middle - radius, radius * 2, radius * 2);
             }
-            var label = new Rectangle(TrackStart + TrackLength + LogicalToDeviceUnits(6), 0,
+            var label = new Rectangle(TrackStart + TrackLength + LogicalToDeviceUnits(5), 0,
                 LabelWidth, Height);
             TextRenderer.DrawText(g, $"{value}%", Font, label, Theme.Text,
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
@@ -157,6 +158,59 @@ namespace Artale.Desktop
                 {
                     if (int.TryParse(value?.TrimEnd('%'), out int percent)) slider.Value = percent;
                 }
+            }
+        }
+    }
+
+    // The input window fades independently. This owned window keeps only the timer readouts opaque.
+    internal sealed class OverlayReadoutWindow : Form
+    {
+        private readonly Control grid;
+
+        public OverlayReadoutWindow(Control grid)
+        {
+            this.grid = grid;
+            FormBorderStyle = FormBorderStyle.None;
+            StartPosition = FormStartPosition.Manual;
+            ShowInTaskbar = false;
+            AutoScaleMode = AutoScaleMode.None;
+            BackColor = Color.FromArgb(23, 17, 28);
+            TransparencyKey = BackColor;
+            SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint |
+                ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        }
+
+        protected override bool ShowWithoutActivation => true;
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                const int transparent = 0x20;
+                const int noActivate = 0x08000000;
+                var parameters = base.CreateParams;
+                parameters.ExStyle |= transparent | noActivate;
+                return parameters;
+            }
+        }
+
+        protected override void OnDpiChanged(DpiChangedEventArgs e)
+        {
+            // The owner supplies the exact screen bounds after laying out its cards.
+            e.Cancel = true;
+            base.OnDpiChanged(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            foreach (Control control in grid.Controls)
+            {
+                if (!(control is SkillCard card) || !e.ClipRectangle.IntersectsWith(card.Bounds)) continue;
+                var state = e.Graphics.Save();
+                e.Graphics.SetClip(card.Bounds, CombineMode.Intersect);
+                e.Graphics.TranslateTransform(card.Left, card.Top);
+                card.DrawOverlayReadout(e.Graphics);
+                e.Graphics.Restore(state);
             }
         }
     }
