@@ -182,16 +182,9 @@ namespace Artale.Desktop
             this.index = index;
             this.compact = compact;
             poisonMist = skill as PoisonMist;
-            bool framedScreenshot = index >= TimerState.PoisonMistIndex;
-            string extension = framedScreenshot ? "jpg" : "png";
-            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream($"SkillIcon.f{index + 1}.{extension}"))
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream($"SkillIcon.f{index + 1}.png"))
             using (var bitmap = new Bitmap(stream))
-            {
-                // These two uploads include the gray game UI outside the original 76px icon frame.
-                skillIcon = framedScreenshot
-                    ? bitmap.Clone(new Rectangle(poisonMist != null ? 8 : 7, 6, 76, 76), PixelFormat.Format32bppPArgb)
-                    : new Bitmap(bitmap);
-            }
+                skillIcon = new Bitmap(bitmap);
             titleFont = new Font("Microsoft JhengHei UI", compact ? 9.5f : 12, FontStyle.Bold);
             numberFonts = compact ? Array.Empty<Font>() : new[] { 32, 25, 20, 15, 12 }
                 .Select(size => new Font("Consolas", size, FontStyle.Bold)).ToArray();
@@ -516,8 +509,7 @@ namespace Artale.Desktop
 
             var previousInterpolation = graphics.InterpolationMode;
             graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
-            int radius = Math.Max(1, Math.Min(bounds.Width, bounds.Height) / 5);
-            using (var path = Theme.Rounded(bounds, radius)) DrawRoundedSkillIcon(graphics, bounds, path);
+            graphics.DrawImage(skillIcon, bounds);
             graphics.InterpolationMode = previousInterpolation;
         }
 

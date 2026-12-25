@@ -2,11 +2,11 @@
 
 Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招式，以及主教鍋蓋、煙霧彈、毒霧和炎靈地獄。按一下快捷鍵或卡片即可啟動對應計時器。
 
-**[⬇️ 下載 Windows 安裝檔 v2.4.26（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.26/downloads/Artale-Arkarium-Desktop-Setup-2.4.26.exe)** · [📋 發行說明](https://github.com/Yueem/artale-arkarium-timer/releases/tag/v2.4.26)
+**[⬇️ 下載 Windows 安裝檔 v2.4.27（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.27/downloads/Artale-Arkarium-Desktop-Setup-2.4.27.exe)** · [📋 發行說明](https://github.com/Yueem/artale-arkarium-timer/releases/tag/v2.4.27)
 
 需要 **Windows 10／11** 與 **.NET Framework 4.8 或更新版本**。
 
-**v2.4.26 新功能**　置頂浮窗可用滑動開關顯示 BOSS 出招順序。提示區只顯示招式圖示和箭頭，會配合橫排、豎排或雙欄切換方向。
+**v2.4.27 更新**　毒霧與炎靈地獄的圖示已去除框外灰底，保留白框、黑邊與原始像素圖案。
 
 ## 🖼️ 主視窗示意圖
 
@@ -105,8 +105,8 @@ Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招�
 | `F6` | <img src="assets/skills/f6.png" alt="" width="34" height="34"> 異界的祭祀 | 180 秒 |
 | `F7` | <img src="assets/skills/f7.png" alt="" width="34" height="34"> 鍋蓋（主教 Buff） | 60 秒 |
 | `F8` | <img src="assets/skills/f8.png" alt="" width="34" height="34"> 煙霧彈 | 60 秒 |
-| `F9` | <img src="assets/skills/f9.jpg" alt="" width="34" height="34"> 毒霧 | 每格 40 秒，最多 6 格 |
-| `F10` | <img src="assets/skills/f10.jpg" alt="" width="34" height="34"> 炎靈地獄 | 15 秒 |
+| `F9` | <img src="assets/skills/f9.png" alt="" width="34" height="34"> 毒霧 | 每格 40 秒，最多 6 格 |
+| `F10` | <img src="assets/skills/f10.png" alt="" width="34" height="34"> 炎靈地獄 | 15 秒 |
 
 ## 🔔 倒數提醒
 
@@ -183,7 +183,7 @@ private void ApplyOpacity() => Opacity = transparency.Value / 100.0;
 
 ```powershell
 dotnet build desktop/Artale.Desktop.csproj -c Release
-makensis -WX -DVERSION=2.4.26 installer/desktop.nsi
+makensis -WX -DVERSION=2.4.27 installer/desktop.nsi
 ```
 
 更新安裝精靈按鈕的 C 原始碼後，可用下列指令重新編譯內附的 32 位元 Windows DLL，再執行上方的 NSIS 打包指令。
@@ -192,6 +192,6 @@ makensis -WX -DVERSION=2.4.26 installer/desktop.nsi
 zig cc -target x86-windows-gnu -O2 -shared -s installer/theme/desktop-wizard-theme.c -o installer/art/desktop-wizard-theme.dll -lcomctl32 -lgdi32 -luser32
 ```
 
-安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.26.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
+安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.27.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
 
 <sub>玩家製作的非官方工具。角色圖示由提供的阿卡伊農圖片改製。F5、F7 與 F8 使用提供的原始圖示，外框外的灰底已清理為透明。</sub>
