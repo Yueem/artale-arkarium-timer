@@ -1083,6 +1083,8 @@ namespace Artale.Desktop
         private readonly Panel layout;
         private readonly Panel grid;
         private readonly Panel toolbar = new Panel();
+        private readonly OverlayForecastSwitch forecastSwitch = new OverlayForecastSwitch();
+        private readonly OverlayForecast forecast = new OverlayForecast { Visible = false };
         private readonly OverlayReadoutWindow readoutWindow;
         private readonly Button layoutButton;
         private readonly Button editButton;
@@ -1135,6 +1137,8 @@ namespace Artale.Desktop
             grid = new Panel();
             readoutWindow = new OverlayReadoutWindow(grid);
             layout.Controls.Add(grid);
+            layout.Controls.Add(forecast);
+            forecastSwitch.ChangeRequested += ToggleForecast;
             liftDelay.Tick += (sender, args) => LiftPressedCard();
             slideTimer.Tick += (sender, args) => AnimateCardPositions();
             editMotion.Tick += (sender, args) => AnimateEditingCards();
@@ -1179,6 +1183,8 @@ namespace Artale.Desktop
             var hint = new ToolTip();
             hint.SetToolTip(transparency, "浮窗不透明度（30%–100%）");
             hint.SetToolTip(layoutButton, "切換浮窗版型");
+            hint.SetToolTip(forecastSwitch, "出招順序參考 · 向右滑開啟，向左滑關閉");
+            hint.SetToolTip(forecast, "預計出招順序 · 以實際出招為準");
             toolbar.Disposed += (sender, args) => { hint.Dispose(); layoutMenu.Dispose(); };
             editButton = Theme.Button("編輯", () => SetLayoutEditing(!editingLayout));
             editButton.AccessibleName = "編輯卡片順序";
@@ -1198,7 +1204,7 @@ namespace Artale.Desktop
                 button.Padding = new Padding(3, 1, 3, 1);
             }
             editStatus.Resize += (sender, args) => Theme.ClipCorners(editStatus, LogicalToDeviceUnits(6));
-            toolbar.Controls.AddRange(new Control[] { layoutButton, transparency, editButton, dragHandle, closeButton, editStatus });
+            toolbar.Controls.AddRange(new Control[] { layoutButton, transparency, editButton, forecastSwitch, dragHandle, closeButton, editStatus });
             layout.Controls.Add(toolbar);
             Controls.Add(layout);
             layout.ClientSizeChanged += (sender, args) => LayoutOverlay();
@@ -1215,6 +1221,29 @@ namespace Artale.Desktop
         }
 
         public void RefreshVisibleSkills() => ApplyArrangement(initial: false);
+
+        private Size ForecastExtra => !forecastSwitch.Checked ? Size.Empty :
+            LogicalToDeviceUnits(arrangement == OverlayArrangement.Vertical ? new Size(42, 0) : new Size(0, 40));
+
+        private void ToggleForecast(bool show)
+        {
+            if (show && !BossOrderWindow.ConfirmOpen(this)) return;
+            EndCardPress(commit: false);
+            Size timerSize = Size - ForecastExtra;
+            forecastSwitch.SetChecked(show);
+            forecast.Visible = show;
+            Size desired = timerSize + ForecastExtra;
+            SetWindowSize(Screen.FromControl(this).WorkingArea, main.VisibleOverlaySkills(arrangement).Length, desired, initial: false);
+            if (show) RefreshForecast(main.ElapsedMilliseconds);
+            else forecast.SetOrder(Array.Empty<int>());
+            LayoutOverlay();
+        }
+
+        public void RefreshForecast(long now)
+        {
+            if (!forecastSwitch.Checked) return;
+            forecast.SetOrder(BossCastOrder.Forecast(State.Skills, now).Select(entry => entry.SkillIndex).ToArray());
+        }
 
         private void SetLayoutEditing(bool enabled)
         {
@@ -1340,7 +1369,8 @@ namespace Artale.Desktop
             var tools = OverlayLayout.ToolbarBounds(width, layoutButton.GetPreferredSize(Size.Empty),
                 new Size(Math.Max(ScaleToolbar(110), transparency.MinimumUsableWidth), ScaleToolbar(26)),
                 editButton.GetPreferredSize(Size.Empty), LogicalToDeviceUnits(new Size(14, 23)),
-                LogicalToDeviceUnits(new Size(23, 23)), gap, transparency.MinimumUsableWidth);
+                LogicalToDeviceUnits(new Size(23, 23)), gap, transparency.MinimumUsableWidth,
+                LogicalToDeviceUnits(new Size(39, 23)));
             int statusHeight = editingLayout ? Math.Max(editStatus.PreferredHeight, LogicalToDeviceUnits(17)) + LogicalToDeviceUnits(3) : 0;
             int statusOffset = statusHeight == 0 ? 0 : statusHeight + gap;
             var content = OverlayLayout.ContentBounds(new Rectangle(inset, inset, width, height), arrangement,
@@ -1358,11 +1388,14 @@ namespace Artale.Desktop
             layoutButton.Bounds = ToolBounds(tools.Mode);
             transparency.Bounds = ToolBounds(tools.Opacity);
             editButton.Bounds = ToolBounds(tools.Edit);
+            forecastSwitch.Bounds = ToolBounds(tools.Forecast);
             dragHandle.Bounds = ToolBounds(tools.Drag);
             closeButton.Bounds = ToolBounds(tools.Close);
             if (editingLayout)
                 editStatus.SetBounds(0, statusAboveTools ? 0 : tools.Height + gap, width, statusHeight);
-            grid.Bounds = content.Cards;
+            var body = OverlayLayout.ForecastBounds(content.Cards, ForecastExtra, gap);
+            grid.Bounds = body.Cards;
+            forecast.Bounds = body.Forecast;
             LayoutCards();
         }
 
@@ -1374,14 +1407,8 @@ namespace Artale.Desktop
             int[] visible = main.VisibleOverlaySkills(mode);
             Size preferred = LogicalToDeviceUnits(OverlayLayout.PreferredSize(mode, visible.Length));
             toolbarReference = preferred;
-            Size minimum = LogicalToDeviceUnits(OverlayLayout.MinimumSize(mode, visible.Length));
-            MinimumSize = new Size(Math.Min(workArea.Width, minimum.Width), Math.Min(workArea.Height, minimum.Height));
-            Size = new Size(Math.Min(workArea.Width, Math.Max(MinimumSize.Width, preferred.Width)),
-                Math.Min(workArea.Height, Math.Max(MinimumSize.Height, preferred.Height)));
-            int left = initial ? workArea.Right - Width - 20 : Left;
-            int top = initial ? workArea.Top + 35 : Top;
-            Location = new Point(Math.Max(workArea.Left, Math.Min(left, workArea.Right - Width)),
-                Math.Max(workArea.Top, Math.Min(top, workArea.Bottom - Height)));
+            forecast.SetVertical(mode == OverlayArrangement.Vertical);
+            SetWindowSize(workArea, visible.Length, preferred + ForecastExtra, initial);
 
             foreach (var card in Cards)
             {
@@ -1397,10 +1424,22 @@ namespace Artale.Desktop
             LayoutOverlay();
         }
 
+        private void SetWindowSize(Rectangle workArea, int skillCount, Size desired, bool initial)
+        {
+            Size minimum = LogicalToDeviceUnits(OverlayLayout.MinimumSize(arrangement, skillCount)) + ForecastExtra;
+            MinimumSize = new Size(Math.Min(workArea.Width, minimum.Width), Math.Min(workArea.Height, minimum.Height));
+            Size = new Size(Math.Min(workArea.Width, Math.Max(MinimumSize.Width, desired.Width)),
+                Math.Min(workArea.Height, Math.Max(MinimumSize.Height, desired.Height)));
+            int left = initial ? workArea.Right - Width - 20 : Left;
+            int top = initial ? workArea.Top + 35 : Top;
+            Location = new Point(Math.Max(workArea.Left, Math.Min(left, workArea.Right - Width)),
+                Math.Max(workArea.Top, Math.Min(top, workArea.Bottom - Height)));
+        }
+
         private void UpdateToolbarFont()
         {
             if (toolbarReference.Width <= 0 || toolbarReference.Height <= 0) return;
-            float scale = OverlayLayout.ToolbarTextScale(ClientSize, toolbarReference);
+            float scale = OverlayLayout.ToolbarTextScale(ClientSize - ForecastExtra, toolbarReference);
             if (toolbarScale == scale) return;
             toolbarScale = scale;
             var previous = toolbarFont;
@@ -1775,6 +1814,7 @@ namespace Artale.Desktop
             long now = ElapsedMilliseconds;
             RefreshTimers(now);
             overlay?.RefreshTimers(now);
+            overlay?.RefreshForecast(now);
             bossOrder?.RefreshOrder(State.Skills, now);
         }
 
@@ -1818,10 +1858,7 @@ namespace Artale.Desktop
                 return;
             }
 
-            var answer = MessageBox.Show(this,
-                "預計順序根據玩家手動啟動的倒數推估，僅供輔助參考。請依遊戲畫面自行判斷 BOSS 是否實際出招，確認後才按下對應按鍵重新計時。\n\n要開啟出招順序提示嗎？",
-                "開啟出招順序參考", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
-            if (answer != DialogResult.Yes) return;
+            if (!BossOrderWindow.ConfirmOpen(this)) return;
 
             bossOrder = new BossOrderWindow();
             bossOrder.FormClosed += (sender, args) =>

@@ -50,6 +50,21 @@ namespace Artale.Desktop
             Controls.Add(layout);
         }
 
+        private static readonly string[] Names = { "魅惑", "閃電", "白蛇", "反盾", "活屍", "小怪" };
+
+        internal static string SkillName(int index) => Names[index];
+
+        internal static Bitmap[] LoadSkillIcons() =>
+            Enumerable.Range(1, TimerState.BossSkillCount).Select(index =>
+            {
+                using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream($"SkillIcon.f{index}.png"))
+                using (var image = Image.FromStream(stream)) return new Bitmap(image);
+            }).ToArray();
+
+        internal static bool ConfirmOpen(IWin32Window owner) => MessageBox.Show(owner,
+            "預計順序根據玩家手動啟動的倒數推估，僅供輔助參考。請依遊戲畫面自行判斷 BOSS 是否實際出招，確認後才按下對應按鍵重新計時。\n\n要開啟出招順序提示嗎？",
+            "開啟出招順序參考", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+
         public void RefreshOrder(Skill[] skills, long now) => timeline.SetForecast(BossCastOrder.Forecast(skills, now));
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -61,7 +76,6 @@ namespace Artale.Desktop
 
         private sealed class BossOrderTimeline : Control
         {
-            private static readonly string[] Names = { "魅惑", "閃電", "白蛇", "反盾", "活屍", "小怪" };
             private const TextFormatFlags TextFlags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter |
                 TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
             private readonly Timer animation = new Timer { Interval = 25 };
@@ -78,11 +92,7 @@ namespace Artale.Desktop
                 BackColor = Theme.Background;
                 SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-                icons = Enumerable.Range(1, TimerState.BossSkillCount).Select(index =>
-                {
-                    using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream($"SkillIcon.f{index}.png"))
-                    using (var image = Image.FromStream(stream)) return new Bitmap(image);
-                }).ToArray();
+                icons = LoadSkillIcons();
                 animation.Tick += (sender, args) => UpdateAnimation();
                 AccessibleName = "目前沒有已啟動的 BOSS 招式倒數";
             }

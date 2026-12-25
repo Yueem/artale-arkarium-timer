@@ -104,14 +104,32 @@ namespace Artale.Desktop
                 new Rectangle(content.Left, cardsTop, content.Width, cardsHeight));
         }
 
-        public static (Rectangle Mode, Rectangle Opacity, Rectangle Edit, Rectangle Drag, Rectangle Close, int Height)
-            ToolbarBounds(int width, Size mode, Size opacity, Size edit, Size drag, Size close, int gap, int minSliderWidth)
+        public static (Rectangle Cards, Rectangle Forecast) ForecastBounds(Rectangle cards, Size extra, int gap)
         {
-            int editRight = Math.Max(0, width - close.Width - drag.Width - 2 * gap);
+            if (extra.Width > 0)
+            {
+                int width = Math.Min(extra.Width, cards.Width);
+                cards.Width -= width;
+                return (cards, new Rectangle(cards.Right + gap, cards.Top, Math.Max(0, width - gap), cards.Height));
+            }
+            if (extra.Height > 0)
+            {
+                int height = Math.Min(extra.Height, cards.Height);
+                cards.Height -= height;
+                return (cards, new Rectangle(cards.Left, cards.Bottom + gap, cards.Width, Math.Max(0, height - gap)));
+            }
+            return (cards, Rectangle.Empty);
+        }
+
+        public static (Rectangle Mode, Rectangle Opacity, Rectangle Edit, Rectangle Forecast, Rectangle Drag, Rectangle Close, int Height)
+            ToolbarBounds(int width, Size mode, Size opacity, Size edit, Size drag, Size close, int gap, int minSliderWidth, Size forecast = default)
+        {
+            int forecastWidth = forecast.Width > 0 ? forecast.Width + gap : 0;
+            int editRight = Math.Max(0, width - close.Width - drag.Width - 2 * gap - forecastWidth);
             int sliderSpace = editRight - mode.Width - edit.Width - 2 * gap;
             bool wrapEdit = mode.Width + edit.Width + gap > editRight;
             bool wrapSlider = wrapEdit || sliderSpace < minSliderWidth;
-            int firstHeight = Math.Max(mode.Height, Math.Max(drag.Height, close.Height));
+            int firstHeight = Math.Max(Math.Max(mode.Height, forecast.Height), Math.Max(drag.Height, close.Height));
             if (!wrapEdit) firstHeight = Math.Max(firstHeight, edit.Height);
             if (!wrapSlider) firstHeight = Math.Max(firstHeight, opacity.Height);
 
@@ -125,8 +143,10 @@ namespace Artale.Desktop
                 : FirstRow(mode.Width + gap, new Size(opacityWidth, opacity.Height));
             var editBounds = wrapEdit ? new Rectangle(0, secondTop + (secondHeight - edit.Height) / 2, edit.Width, edit.Height)
                 : FirstRow(editX, edit);
+            int dragX = width - close.Width - gap - drag.Width;
             return (FirstRow(0, mode), slider, editBounds,
-                FirstRow(width - close.Width - gap - drag.Width, drag), FirstRow(width - close.Width, close),
+                forecastWidth == 0 ? Rectangle.Empty : FirstRow(dragX - forecastWidth, forecast),
+                FirstRow(dragX, drag), FirstRow(width - close.Width, close),
                 wrapSlider ? secondTop + secondHeight : firstHeight);
         }
 
