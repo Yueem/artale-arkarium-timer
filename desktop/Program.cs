@@ -126,25 +126,32 @@ namespace Artale.Desktop
         private string previousLabel;
         private int[] poisonCooldowns = Array.Empty<int>();
         private bool reorderMode;
-        private bool dropTarget;
-        private int? reorderPressedAt;
-        private Point reorderOrigin;
+        private int reorderNudge;
+        private bool lifted;
+        private bool validDrop;
 
         public int SkillIndex => index;
         public bool UseSeparateReadout { get; set; }
-        public event EventHandler ReorderRequested;
 
         public void SetReorderMode(bool enabled)
         {
             reorderMode = enabled;
-            reorderPressedAt = null;
             Cursor = enabled ? Cursors.SizeAll : Cursors.Default;
+            if (!enabled) SetReorderNudge(0);
         }
 
-        public void SetDropTarget(bool value)
+        public void SetReorderNudge(int offset)
         {
-            if (dropTarget == value) return;
-            dropTarget = value;
+            if (reorderNudge == offset) return;
+            reorderNudge = offset;
+            Invalidate();
+        }
+
+        public void ShowDropSlot(bool visible, bool valid)
+        {
+            if (lifted == visible && validDrop == valid) return;
+            lifted = visible;
+            validDrop = valid;
             Invalidate();
         }
 
@@ -214,45 +221,54 @@ namespace Artale.Desktop
             if (!reorderMode) base.OnClick(e);
         }
 
-        protected override void OnMouseDown(MouseEventArgs e)
+        protected override void OnPaint(PaintEventArgs e) => PaintCard(e.Graphics, false);
+
+        public void DrawOverlayReadout(Graphics graphics) => PaintCard(graphics, true);
+
+        private void PaintCard(Graphics graphics, bool readoutOnly)
         {
-            base.OnMouseDown(e);
-            if (!reorderMode || e.Button != MouseButtons.Left) return;
-            reorderPressedAt = Environment.TickCount;
-            reorderOrigin = e.Location;
+            if (reorderNudge == 0)
+            {
+                DrawCard(graphics, readoutOnly);
+                return;
+            }
+
+            var state = graphics.Save();
+            graphics.TranslateTransform(reorderNudge, 0);
+            DrawCard(graphics, readoutOnly);
+            graphics.Restore(state);
         }
 
-        protected override void OnMouseMove(MouseEventArgs e)
+        public Bitmap CaptureLiftedCard()
         {
-            base.OnMouseMove(e);
-            if (!reorderPressedAt.HasValue || e.Button != MouseButtons.Left || !Capture ||
-                unchecked(Environment.TickCount - reorderPressedAt.Value) < 250) return;
-
-            Size threshold = SystemInformation.DragSize;
-            var bounds = new Rectangle(reorderOrigin.X - threshold.Width / 2,
-                reorderOrigin.Y - threshold.Height / 2, threshold.Width, threshold.Height);
-            if (bounds.Contains(e.Location)) return;
-
-            reorderPressedAt = null;
-            Capture = false;
-            ReorderRequested?.Invoke(this, EventArgs.Empty);
+            var image = new Bitmap(Width, Height, PixelFormat.Format24bppRgb);
+            image.SetResolution(DeviceDpi, DeviceDpi);
+            using (var graphics = Graphics.FromImage(image)) DrawCard(graphics, false, true);
+            return image;
         }
 
-        protected override void OnMouseUp(MouseEventArgs e)
+        private void DrawCard(Graphics g, bool readoutOnly, bool liftImage = false)
         {
-            reorderPressedAt = null;
-            base.OnMouseUp(e);
-        }
-
-        protected override void OnPaint(PaintEventArgs e) => DrawCard(e.Graphics, false);
-
-        public void DrawOverlayReadout(Graphics graphics) => DrawCard(graphics, true);
-
-        private void DrawCard(Graphics g, bool readoutOnly)
-        {
-            bool drawReadout = readoutOnly || !UseSeparateReadout;
+            bool drawReadout = readoutOnly || liftImage || !UseSeparateReadout;
             int width = ClientSize.Width, height = ClientSize.Height;
             if (width < 40 || height < (compact ? 34 : 45)) return;
+            if (lifted && !liftImage)
+            {
+                if (!readoutOnly)
+                {
+                    g.Clear(Theme.Background);
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    using (var outline = Theme.Rounded(new Rectangle(2, 2, width - 5, height - 5), 10))
+                    using (var fill = new SolidBrush(Theme.Panel))
+                    using (var stroke = new Pen(validDrop ? Theme.Accent : Theme.Muted, LogicalToDeviceUnits(2)))
+                    {
+                        stroke.DashStyle = DashStyle.Dash;
+                        g.FillPath(fill, outline);
+                        g.DrawPath(stroke, outline);
+                    }
+                }
+                return;
+            }
             bool imminent = skill.Imminent;
             bool due = skill.Remaining == 0;
             Color tone = Theme.SkillColors[index];
@@ -271,8 +287,8 @@ namespace Artale.Desktop
             {
                 using (var outline = Theme.Rounded(bounds, compact ? 10 : 13))
                 using (var fill = new LinearGradientBrush(bounds, fillStart, fillEnd, 32f))
-                using (var border = new Pen(dropTarget ? Theme.Accent : Focused || skill.Running || due ? accent : Color.FromArgb(79, 58, 77),
-                    dropTarget ? LogicalToDeviceUnits(2) : 1))
+                using (var border = new Pen(liftImage ? Theme.Accent : Focused || skill.Running || due ? accent : Color.FromArgb(79, 58, 77),
+                    liftImage ? LogicalToDeviceUnits(2) : 1))
                 {
                     g.FillPath(fill, outline);
                     g.DrawPath(border, outline);
@@ -1019,7 +1035,15 @@ namespace Artale.Desktop
         private readonly Panel toolbar = new Panel();
         private readonly OverlayReadoutWindow readoutWindow;
         private readonly Button layoutButton;
-        private readonly Button actions;
+        private readonly Button editButton;
+        private readonly Label editStatus = new Label
+        {
+            Text = "編輯中 · 按「完成」結束",
+            TextAlign = ContentAlignment.MiddleCenter,
+            ForeColor = Theme.Background,
+            BackColor = Theme.Accent,
+            Visible = false
+        };
         private readonly Label dragHandle;
         private readonly CaptionButton closeButton;
         private readonly Label empty = new Label
@@ -1033,11 +1057,18 @@ namespace Artale.Desktop
         private Font toolbarFont;
         private float toolbarScale;
         private Size toolbarReference;
-        private const string CardDragFormat = "Artale.OverlayCard";
+        private readonly Timer liftDelay = new Timer { Interval = 250 };
+        private readonly Timer slideTimer = new Timer { Interval = 15 };
+        private readonly Timer editMotion = new Timer { Interval = 100 };
+        private int editMotionPhase;
+        private (Control Card, Point From, Point To)[] slidingCards;
+        private int slideStartedAt;
         private bool editingLayout;
-        private SkillCard draggedCard;
-        private SkillCard dropTarget;
-        private SkillCard droppedOn;
+        private SkillCard pressedCard;
+        private Point liftOffset;
+        private int sourceSlot;
+        private int previewSlot = -1;
+        private OverlayLiftWindow liftWindow;
 
         public OverlayWindow(TimerState state, MainWindow main) : base(state, main, true)
         {
@@ -1054,11 +1085,18 @@ namespace Artale.Desktop
             grid = new Panel();
             readoutWindow = new OverlayReadoutWindow(grid);
             layout.Controls.Add(grid);
-            AttachDropTarget(grid);
+            liftDelay.Tick += (sender, args) => LiftPressedCard();
+            slideTimer.Tick += (sender, args) => AnimateCardPositions();
+            editMotion.Tick += (sender, args) => AnimateEditingCards();
             foreach (var card in Cards)
             {
-                AttachDropTarget(card);
-                card.ReorderRequested += DragCard;
+                card.MouseDown += BeginCardPress;
+                card.MouseMove += TrackCardPress;
+                card.MouseUp += ReleaseCardPress;
+                card.MouseCaptureChanged += (sender, args) =>
+                {
+                    if (pressedCard == sender && !pressedCard.Capture) EndCardPress(commit: false);
+                };
                 card.Invalidated += (sender, args) =>
                 {
                     if (readoutWindow.Visible && card.Parent == grid) readoutWindow.Invalidate(card.Bounds);
@@ -1068,8 +1106,7 @@ namespace Artale.Desktop
             var layoutMenu = Theme.CreateMenu();
             layoutButton = Theme.Button(ArrangementNames[(int)arrangement] + " ▾", () =>
             {
-                if (editingLayout) SetLayoutEditing(false);
-                else layoutMenu.Show(layoutButton, new Point(0, layoutButton.Height));
+                layoutMenu.Show(layoutButton, new Point(0, layoutButton.Height));
             });
             layoutButton.AccessibleName = "浮窗排版";
             layoutButton.AccessibleDescription = ArrangementNames[(int)arrangement];
@@ -1088,19 +1125,14 @@ namespace Artale.Desktop
                 };
                 layoutMenu.Items.Add(option);
             }
-            layoutMenu.Items.Add(new ToolStripSeparator());
-            layoutMenu.Items.Add("編輯卡片順序", null, (sender, args) => SetLayoutEditing(true));
             toolbar.FontChanged += (sender, args) => layoutMenu.Font = toolbar.Font;
             var hint = new ToolTip();
             hint.SetToolTip(transparency, "浮窗不透明度（30%–100%）");
-            hint.SetToolTip(layoutButton, "切換版型或編輯卡片順序");
+            hint.SetToolTip(layoutButton, "切換浮窗版型");
             toolbar.Disposed += (sender, args) => { hint.Dispose(); layoutMenu.Dispose(); };
-            var menu = Theme.CreateMenu();
-            menu.Items.Add("全部重置（F12）", null, (sender, args) => main.Reset());
-            menu.Items.Add("停止（Pause）", null, (sender, args) => main.Stop());
-            actions = Theme.Button("操作", () => menu.Show(actions, new Point(0, actions.Height)));
-            actions.Disposed += (sender, args) => menu.Dispose();
-            toolbar.FontChanged += (sender, args) => menu.Font = toolbar.Font;
+            editButton = Theme.Button("編輯", () => SetLayoutEditing(!editingLayout));
+            editButton.AccessibleName = "編輯卡片順序";
+            hint.SetToolTip(editButton, "編輯卡片順序，長按卡片可拖曳");
             dragHandle = Theme.Label("⋮⋮", Theme.Muted);
             dragHandle.AutoSize = false;
             dragHandle.TextAlign = ContentAlignment.MiddleCenter;
@@ -1110,12 +1142,13 @@ namespace Artale.Desktop
             hint.SetToolTip(dragHandle, "拖曳移動浮窗");
             toolbar.MouseDown += DragWindow;
             closeButton = new CaptionButton(true, Close);
-            foreach (var button in new[] { layoutButton, actions })
+            foreach (var button in new[] { layoutButton, editButton })
             {
                 button.AutoSize = false;
                 button.Padding = new Padding(3, 1, 3, 1);
             }
-            toolbar.Controls.AddRange(new Control[] { layoutButton, transparency, actions, dragHandle, closeButton });
+            editStatus.Resize += (sender, args) => Theme.ClipCorners(editStatus, LogicalToDeviceUnits(6));
+            toolbar.Controls.AddRange(new Control[] { layoutButton, transparency, editButton, dragHandle, closeButton, editStatus });
             layout.Controls.Add(toolbar);
             Controls.Add(layout);
             layout.ClientSizeChanged += (sender, args) => LayoutOverlay();
@@ -1135,11 +1168,28 @@ namespace Artale.Desktop
 
         private void SetLayoutEditing(bool enabled)
         {
+            if (!enabled) EndCardPress(commit: false);
             editingLayout = enabled;
-            layoutButton.Text = enabled ? "完成編輯" : ArrangementNames[(int)arrangement] + " ▾";
-            layoutButton.AccessibleDescription = enabled ? "長按並拖曳卡片排序" : ArrangementNames[(int)arrangement];
+            editButton.Text = enabled ? "完成" : "編輯";
+            editButton.AccessibleName = enabled ? "完成編輯" : "編輯卡片順序";
+            editButton.ForeColor = enabled ? Theme.Accent : Theme.Text;
+            editButton.FlatAppearance.BorderColor = enabled ? Theme.Accent : Color.FromArgb(98, 68, 87);
+            editStatus.Visible = enabled;
             foreach (var card in Cards) card.SetReorderMode(enabled);
+            editMotion.Enabled = enabled && SystemInformation.IsMenuAnimationEnabled;
             LayoutOverlay();
+        }
+
+        private void AnimateEditingCards()
+        {
+            if (liftWindow != null) return;
+            editMotionPhase = (editMotionPhase + 1) % 4;
+            foreach (Control control in grid.Controls)
+            {
+                if (!(control is SkillCard card) || card == pressedCard) continue;
+                int phase = (editMotionPhase + card.SkillIndex) % 4;
+                card.SetReorderNudge(phase == 0 ? -1 : phase == 2 ? 1 : 0);
+            }
         }
 
         protected override bool ProcessCmdKey(ref Message message, Keys key)
@@ -1149,69 +1199,79 @@ namespace Artale.Desktop
             return true;
         }
 
-        private void AttachDropTarget(Control control)
+        private void BeginCardPress(object sender, MouseEventArgs args)
         {
-            control.AllowDrop = true;
-            control.DragEnter += UpdateCardDrop;
-            control.DragOver += UpdateCardDrop;
-            control.DragLeave += (sender, args) => HighlightDropTarget(null);
-            control.DragDrop += (sender, args) =>
-            {
-                UpdateCardDrop(sender, args);
-                droppedOn = dropTarget;
-            };
+            if (!editingLayout || args.Button != MouseButtons.Left || pressedCard != null || grid.Controls.Count < 2) return;
+            pressedCard = (SkillCard)sender;
+            pressedCard.SetReorderNudge(0);
+            sourceSlot = grid.Controls.GetChildIndex(pressedCard);
+            liftOffset = args.Location;
+            pressedCard.Capture = true;
+            liftDelay.Start();
         }
 
-        private void UpdateCardDrop(object sender, DragEventArgs args)
+        private void LiftPressedCard()
         {
-            args.Effect = DragDropEffects.None;
-            SkillCard target = null;
-            if (editingLayout && draggedCard != null && args.Data.GetDataPresent(CardDragFormat, false))
+            liftDelay.Stop();
+            if (pressedCard == null || !pressedCard.Capture || (Control.MouseButtons & MouseButtons.Left) == 0)
             {
-                Point location = grid.PointToClient(new Point(args.X, args.Y));
-                int count = grid.Controls.Count;
-                int columns = OverlayLayout.Columns(arrangement, count);
-                for (int i = 0; i < count; i++)
-                {
-                    if (!OverlayLayout.CardBounds(grid.ClientSize, count, columns, i).Contains(location)) continue;
-                    target = grid.Controls[i] as SkillCard;
-                    break;
-                }
+                EndCardPress(commit: false);
+                return;
             }
-            if (target == draggedCard) target = null;
-            if (target != null) args.Effect = DragDropEffects.Move;
-            HighlightDropTarget(target);
+
+            foreach (var card in Cards) card.SetReorderNudge(0);
+            liftWindow = new OverlayLiftWindow(pressedCard.CaptureLiftedCard());
+            UpdateCardPreview();
+            liftWindow.Show(this);
         }
 
-        private void HighlightDropTarget(SkillCard target)
+        private void TrackCardPress(object sender, MouseEventArgs args)
         {
-            if (dropTarget == target) return;
-            dropTarget?.SetDropTarget(false);
-            dropTarget = target;
-            dropTarget?.SetDropTarget(true);
+            if (sender == pressedCard && liftWindow != null) UpdateCardPreview();
         }
 
-        private void DragCard(object sender, EventArgs args)
+        private void ReleaseCardPress(object sender, MouseEventArgs args)
         {
-            if (!editingLayout || draggedCard != null || grid.Controls.Count < 2) return;
-            var source = (SkillCard)sender;
-            draggedCard = source;
-            droppedOn = null;
-            try
+            if (sender == pressedCard && args.Button == MouseButtons.Left) EndCardPress(commit: true);
+        }
+
+        private int SlotUnderCursor(Point pointer) =>
+            OverlayLayout.HitCardSlot(grid.ClientSize, arrangement, grid.Controls.Count, grid.PointToClient(pointer));
+
+        private void UpdateCardPreview()
+        {
+            Point pointer = Cursor.Position;
+            liftWindow.Location = new Point(pointer.X - liftOffset.X, pointer.Y - liftOffset.Y - LogicalToDeviceUnits(6));
+            int slot = SlotUnderCursor(pointer);
+            pressedCard.ShowDropSlot(true, slot >= 0);
+            if (slot == previewSlot) return;
+            previewSlot = slot;
+            LayoutCards(animate: true);
+        }
+
+        private void EndCardPress(bool commit)
+        {
+            if (pressedCard == null) return;
+            liftDelay.Stop();
+            SkillCard source = pressedCard;
+            bool lifted = liftWindow != null;
+            int destination = commit && lifted ? SlotUnderCursor(Cursor.Position) : -1;
+            pressedCard = null;
+            previewSlot = -1;
+            liftWindow?.Dispose();
+            liftWindow = null;
+            source.ShowDropSlot(false, false);
+            source.Capture = false;
+            if (!lifted) return;
+
+            if (destination >= 0 && destination != sourceSlot)
             {
-                var data = new DataObject(CardDragFormat, source.SkillIndex.ToString());
-                if (source.DoDragDrop(data, DragDropEffects.Move) != DragDropEffects.Move || droppedOn == null) return;
-                main.MoveOverlaySkill(arrangement, source.SkillIndex, droppedOn.SkillIndex);
-                int[] visible = main.VisibleOverlaySkills(arrangement);
-                for (int i = 0; i < visible.Length; i++) grid.Controls.SetChildIndex(Cards[visible[i]], i);
-                LayoutCards();
+                var target = (SkillCard)grid.Controls[destination];
+                main.MoveOverlaySkill(arrangement, source.SkillIndex, target.SkillIndex);
+                int[] order = main.VisibleOverlaySkills(arrangement);
+                for (int i = 0; i < order.Length; i++) grid.Controls.SetChildIndex(Cards[order[i]], i);
             }
-            finally
-            {
-                draggedCard = null;
-                droppedOn = null;
-                HighlightDropTarget(null);
-            }
+            LayoutCards();
         }
 
         private void LayoutOverlay()
@@ -1226,21 +1286,36 @@ namespace Artale.Desktop
             int ScaleToolbar(int value) => LogicalToDeviceUnits((int)Math.Round(value * toolbarScale));
             var tools = OverlayLayout.ToolbarBounds(width, layoutButton.GetPreferredSize(Size.Empty),
                 new Size(Math.Max(ScaleToolbar(110), transparency.MinimumUsableWidth), ScaleToolbar(26)),
-                actions.GetPreferredSize(Size.Empty), LogicalToDeviceUnits(new Size(14, 23)),
+                editButton.GetPreferredSize(Size.Empty), LogicalToDeviceUnits(new Size(14, 23)),
                 LogicalToDeviceUnits(new Size(23, 23)), gap, transparency.MinimumUsableWidth);
-            var content = OverlayLayout.ContentBounds(new Rectangle(inset, inset, width, height), arrangement, tools.Height, gap);
+            int statusHeight = editingLayout ? Math.Max(editStatus.PreferredHeight, LogicalToDeviceUnits(17)) + LogicalToDeviceUnits(3) : 0;
+            int statusOffset = statusHeight == 0 ? 0 : statusHeight + gap;
+            var content = OverlayLayout.ContentBounds(new Rectangle(inset, inset, width, height), arrangement,
+                tools.Height + statusOffset, gap);
             toolbar.Bounds = content.Toolbar;
-            layoutButton.Bounds = tools.Mode;
-            transparency.Bounds = tools.Opacity;
-            actions.Bounds = tools.Actions;
-            dragHandle.Bounds = tools.Drag;
-            closeButton.Bounds = tools.Close;
+
+            bool statusAboveTools = editingLayout && arrangement == OverlayArrangement.Vertical;
+            int toolsTop = statusAboveTools ? statusOffset : 0;
+            Rectangle ToolBounds(Rectangle bounds)
+            {
+                bounds.Offset(0, toolsTop);
+                return bounds;
+            }
+
+            layoutButton.Bounds = ToolBounds(tools.Mode);
+            transparency.Bounds = ToolBounds(tools.Opacity);
+            editButton.Bounds = ToolBounds(tools.Edit);
+            dragHandle.Bounds = ToolBounds(tools.Drag);
+            closeButton.Bounds = ToolBounds(tools.Close);
+            if (editingLayout)
+                editStatus.SetBounds(0, statusAboveTools ? 0 : tools.Height + gap, width, statusHeight);
             grid.Bounds = content.Cards;
             LayoutCards();
         }
 
         private void ApplyArrangement(bool initial)
         {
+            EndCardPress(commit: false);
             var mode = arrangement;
             Rectangle workArea = (initial ? Screen.FromControl(main) : Screen.FromControl(this)).WorkingArea;
             int[] visible = main.VisibleOverlaySkills(mode);
@@ -1282,19 +1357,52 @@ namespace Artale.Desktop
             previous?.Dispose();
         }
 
-        private void LayoutCards()
+        private void LayoutCards(bool animate = false)
         {
+            slideTimer.Stop();
+            slidingCards = null;
             int count = grid.Controls.Count;
             int columns = OverlayLayout.Columns(arrangement, count);
             int insetX = LogicalToDeviceUnits(4);
             int insetY = LogicalToDeviceUnits(arrangement == OverlayArrangement.Vertical ? 2 : 4);
+            var moves = animate ? new System.Collections.Generic.List<(Control Card, Point From, Point To)>() : null;
             for (int i = 0; i < count; i++)
             {
                 var cell = OverlayLayout.CardBounds(grid.ClientSize, count, columns, i);
-                grid.Controls[i].SetBounds(cell.X + insetX, cell.Y + insetY,
+                int index = previewSlot >= 0 ? OverlayLayout.CardIndexAtSlot(i, sourceSlot, previewSlot) : i;
+                Control card = grid.Controls[index];
+                var bounds = new Rectangle(cell.X + insetX, cell.Y + insetY,
                     Math.Max(0, cell.Width - 2 * insetX), Math.Max(0, cell.Height - 2 * insetY));
+                if (animate && card != pressedCard && card.Location != bounds.Location && card.Size == bounds.Size)
+                    moves.Add((card, card.Location, bounds.Location));
+                else
+                    card.Bounds = bounds;
+            }
+
+            if (moves?.Count > 0)
+            {
+                slidingCards = moves.ToArray();
+                slideStartedAt = Environment.TickCount;
+                slideTimer.Start();
             }
             PositionReadoutWindow();
+        }
+
+        private void AnimateCardPositions()
+        {
+            double progress = Math.Min(1, unchecked(Environment.TickCount - slideStartedAt) / 110.0);
+            double eased = 1 - (1 - progress) * (1 - progress);
+            foreach (var move in slidingCards)
+            {
+                var location = new Point(
+                    move.From.X + (int)Math.Round((move.To.X - move.From.X) * eased),
+                    move.From.Y + (int)Math.Round((move.To.Y - move.From.Y) * eased));
+                move.Card.Location = location;
+            }
+            PositionReadoutWindow();
+            if (progress < 1) return;
+            slideTimer.Stop();
+            slidingCards = null;
         }
 
         protected override void OnLocationChanged(EventArgs e)
@@ -1334,6 +1442,7 @@ namespace Artale.Desktop
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            EndCardPress(commit: false);
             main.SaveSetting("OverlayArrangement", (int)arrangement);
             main.SaveSetting("OverlayOpacity", transparency.Value);
             base.OnFormClosed(e);
@@ -1342,6 +1451,10 @@ namespace Artale.Desktop
         {
             if (disposing)
             {
+                liftDelay.Dispose();
+                slideTimer.Dispose();
+                editMotion.Dispose();
+                liftWindow?.Dispose();
                 readoutWindow.Dispose();
                 // Filtering detaches hidden cards. The form only disposes controls still in its tree.
                 foreach (var card in Cards)
@@ -1378,6 +1491,8 @@ namespace Artale.Desktop
             .Select(mode => OverlayLayout.RestoreOrder(ReadStringArraySetting(OverlaySkillOrderKey(mode)))).ToArray();
         private string[] shortcutLabels;
         private OverlayWindow overlay;
+        private BossOrderWindow bossOrder;
+        private readonly Button bossOrderButton;
         private SpeechSynthesizer synthesizer;
         private readonly Image portrait = Theme.LoadPortrait();
         private Bitmap wallpaper;
@@ -1411,6 +1526,8 @@ namespace Artale.Desktop
             };
             controls.Controls.Add(Theme.Button("浮動視窗", ShowOverlay));
             controls.Controls.Add(Theme.Button("全部重置", Reset));
+            bossOrderButton = Theme.Button("出招順序", ToggleBossOrder);
+            controls.Controls.Add(bossOrderButton);
             layout.Controls.Add(controls, 0, 2);
             var heading = new FlowLayoutPanel { Dock = DockStyle.Fill, Margin = new Padding(7, 0, 7, 0), BackColor = Color.Transparent };
             var skillHeading = Theme.Label("招式倒數", Theme.Text);
@@ -1605,6 +1722,7 @@ namespace Artale.Desktop
             long now = ElapsedMilliseconds;
             RefreshTimers(now);
             overlay?.RefreshTimers(now);
+            bossOrder?.RefreshOrder(State.Skills, now);
         }
 
         public bool IsSkillShownInOverlay(int index) => OverlayLayout.IsVisible(OverlaySkillMask, index);
@@ -1637,6 +1755,30 @@ namespace Artale.Desktop
             overlay = new OverlayWindow(State, this);
             overlay.FormClosed += (sender, args) => overlay = null;
             overlay.Show();
+        }
+
+        private void ToggleBossOrder()
+        {
+            if (bossOrder != null)
+            {
+                bossOrder.Close();
+                return;
+            }
+
+            var answer = MessageBox.Show(this,
+                "預計順序根據玩家手動啟動的倒數推估，僅供輔助參考。請依遊戲畫面自行判斷 BOSS 是否實際出招，確認後才按下對應按鍵重新計時。\n\n要開啟出招順序提示嗎？",
+                "開啟出招順序參考", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+            if (answer != DialogResult.Yes) return;
+
+            bossOrder = new BossOrderWindow();
+            bossOrder.FormClosed += (sender, args) =>
+            {
+                bossOrder = null;
+                bossOrderButton.Text = "出招順序";
+            };
+            bossOrderButton.Text = "關閉出招順序";
+            bossOrder.RefreshOrder(State.Skills, ElapsedMilliseconds);
+            bossOrder.Show();
         }
 
         internal static int ReadIntSetting(string name, int fallback, int minimum, int maximum)
@@ -1762,6 +1904,7 @@ namespace Artale.Desktop
         {
             keyboard.Dispose();
             overlay?.Close();
+            bossOrder?.Close();
             ticker.Stop();
             base.OnFormClosed(e);
         }

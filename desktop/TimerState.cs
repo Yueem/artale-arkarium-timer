@@ -25,7 +25,7 @@ namespace Artale.Desktop
         public bool IsIdle => !Running && Remaining == Duration;
         public int Remaining { get; protected set; }
         public bool Running { get; protected set; }
-        private long deadline;
+        public long? OrderDeadline { get; private set; }
         private bool warned;
         private bool announcedAppearance;
         private readonly int appearanceSeconds;
@@ -58,7 +58,7 @@ namespace Artale.Desktop
         {
             if (Running && !AllowsEarlyRestart) return false;
             Reset();
-            deadline = now + Duration * 1000L;
+            OrderDeadline = now + Duration * 1000L;
             Running = true;
             return true;
         }
@@ -67,11 +67,16 @@ namespace Artale.Desktop
         {
             Remaining = Duration;
             Running = false;
+            OrderDeadline = null;
             warned = false;
             announcedAppearance = false;
         }
 
-        public virtual void Stop() => Running = false;
+        public virtual void Stop()
+        {
+            Running = false;
+            OrderDeadline = null;
+        }
 
         public bool InvertReadout(long now)
         {
@@ -85,10 +90,11 @@ namespace Artale.Desktop
         public virtual SkillAlert Update(long now)
         {
             if (!Running) return SkillAlert.None;
-            Remaining = Math.Max(0, (int)Math.Ceiling((deadline - now) / 1000.0));
+            Remaining = Math.Max(0, (int)Math.Ceiling((OrderDeadline.Value - now) / 1000.0));
             if (Remaining == 0)
             {
-                Stop();
+                // Keep the deadline visible until the player confirms a new cast, stops, or resets.
+                Running = false;
                 return CompletionSpeech == null ? SkillAlert.None : SkillAlert.Completed;
             }
             if (CompletionSpeech != null) return SkillAlert.None;

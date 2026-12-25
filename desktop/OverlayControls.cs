@@ -162,20 +162,14 @@ namespace Artale.Desktop
         }
     }
 
-    // The input window fades independently. This owned window keeps only the timer readouts opaque.
-    internal sealed class OverlayReadoutWindow : Form
+    internal abstract class OverlayVisualWindow : Form
     {
-        private readonly Control grid;
-
-        public OverlayReadoutWindow(Control grid)
+        protected OverlayVisualWindow()
         {
-            this.grid = grid;
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
             ShowInTaskbar = false;
             AutoScaleMode = AutoScaleMode.None;
-            BackColor = Color.FromArgb(23, 17, 28);
-            TransparencyKey = BackColor;
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint |
                 ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
         }
@@ -200,6 +194,19 @@ namespace Artale.Desktop
             e.Cancel = true;
             base.OnDpiChanged(e);
         }
+    }
+
+    // The input window fades independently. This owned window keeps only the timer readouts opaque.
+    internal sealed class OverlayReadoutWindow : OverlayVisualWindow
+    {
+        private readonly Control grid;
+
+        public OverlayReadoutWindow(Control grid)
+        {
+            this.grid = grid;
+            BackColor = Color.FromArgb(23, 17, 28);
+            TransparencyKey = BackColor;
+        }
 
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -212,6 +219,27 @@ namespace Artale.Desktop
                 card.DrawOverlayReadout(e.Graphics);
                 e.Graphics.Restore(state);
             }
+        }
+    }
+
+    internal sealed class OverlayLiftWindow : OverlayVisualWindow
+    {
+        private readonly Bitmap cardImage;
+
+        public OverlayLiftWindow(Bitmap cardImage)
+        {
+            this.cardImage = cardImage;
+            Opacity = .96;
+            ClientSize = cardImage.Size;
+            Theme.ClipCorners(this, 10);
+        }
+
+        protected override void OnPaint(PaintEventArgs e) => e.Graphics.DrawImageUnscaled(cardImage, Point.Empty);
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) cardImage.Dispose();
+            base.Dispose(disposing);
         }
     }
 }

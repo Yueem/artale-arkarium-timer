@@ -37,15 +37,31 @@ namespace Artale.Desktop
 
         public static int[] MoveVisibleSkill(int[] order, int mask, int source, int target)
         {
-            var visible = VisibleIndices(mask, order).ToList();
-            int from = visible.IndexOf(source);
-            int to = visible.IndexOf(target);
+            var visible = VisibleIndices(mask, order);
+            int from = Array.IndexOf(visible, source);
+            int to = Array.IndexOf(visible, target);
             if (from < 0 || to < 0 || from == to) return order;
 
-            visible.RemoveAt(from);
-            visible.Insert(to, source);
             int next = 0;
-            return order.Select(index => IsVisible(mask, index) ? visible[next++] : index).ToArray();
+            return order.Select(index => IsVisible(mask, index) ? visible[CardIndexAtSlot(next++, from, to)] : index).ToArray();
+        }
+
+        public static int CardIndexAtSlot(int slot, int source, int destination)
+        {
+            if (slot == destination) return source;
+            if (source <= slot && slot < destination) return slot + 1;
+            if (destination < slot && slot <= source) return slot - 1;
+            return slot;
+        }
+
+        public static int HitCardSlot(Size size, OverlayArrangement arrangement, int count, Point pointer)
+        {
+            int columns = Columns(arrangement, count);
+            for (int slot = 0; slot < count; slot++)
+            {
+                if (CardBounds(size, count, columns, slot).Contains(pointer)) return slot;
+            }
+            return -1;
         }
 
         public static int Columns(OverlayArrangement arrangement, int count)
@@ -88,28 +104,28 @@ namespace Artale.Desktop
                 new Rectangle(content.Left, cardsTop, content.Width, cardsHeight));
         }
 
-        public static (Rectangle Mode, Rectangle Opacity, Rectangle Actions, Rectangle Drag, Rectangle Close, int Height)
-            ToolbarBounds(int width, Size mode, Size opacity, Size actions, Size drag, Size close, int gap, int minSliderWidth)
+        public static (Rectangle Mode, Rectangle Opacity, Rectangle Edit, Rectangle Drag, Rectangle Close, int Height)
+            ToolbarBounds(int width, Size mode, Size opacity, Size edit, Size drag, Size close, int gap, int minSliderWidth)
         {
-            int actionsRight = Math.Max(0, width - close.Width - drag.Width - 2 * gap);
-            int sliderSpace = actionsRight - mode.Width - actions.Width - 2 * gap;
-            bool wrapActions = mode.Width + actions.Width + gap > actionsRight;
-            bool wrapSlider = wrapActions || sliderSpace < minSliderWidth;
+            int editRight = Math.Max(0, width - close.Width - drag.Width - 2 * gap);
+            int sliderSpace = editRight - mode.Width - edit.Width - 2 * gap;
+            bool wrapEdit = mode.Width + edit.Width + gap > editRight;
+            bool wrapSlider = wrapEdit || sliderSpace < minSliderWidth;
             int firstHeight = Math.Max(mode.Height, Math.Max(drag.Height, close.Height));
-            if (!wrapActions) firstHeight = Math.Max(firstHeight, actions.Height);
+            if (!wrapEdit) firstHeight = Math.Max(firstHeight, edit.Height);
             if (!wrapSlider) firstHeight = Math.Max(firstHeight, opacity.Height);
 
             Rectangle FirstRow(int x, Size size) => new Rectangle(x, (firstHeight - size.Height) / 2, size.Width, size.Height);
-            int secondRowX = wrapActions ? actions.Width + gap : 0;
-            int secondHeight = Math.Max(opacity.Height, wrapActions ? actions.Height : 0);
+            int secondRowX = wrapEdit ? edit.Width + gap : 0;
+            int secondHeight = Math.Max(opacity.Height, wrapEdit ? edit.Height : 0);
             int secondTop = firstHeight + gap;
             int opacityWidth = Math.Min(opacity.Width, Math.Max(0, wrapSlider ? width - secondRowX : sliderSpace));
-            int actionsX = mode.Width + gap + (wrapSlider ? 0 : opacityWidth + gap);
+            int editX = mode.Width + gap + (wrapSlider ? 0 : opacityWidth + gap);
             var slider = wrapSlider ? new Rectangle(secondRowX, secondTop + (secondHeight - opacity.Height) / 2, opacityWidth, opacity.Height)
                 : FirstRow(mode.Width + gap, new Size(opacityWidth, opacity.Height));
-            var actionsBounds = wrapActions ? new Rectangle(0, secondTop + (secondHeight - actions.Height) / 2, actions.Width, actions.Height)
-                : FirstRow(actionsX, actions);
-            return (FirstRow(0, mode), slider, actionsBounds,
+            var editBounds = wrapEdit ? new Rectangle(0, secondTop + (secondHeight - edit.Height) / 2, edit.Width, edit.Height)
+                : FirstRow(editX, edit);
+            return (FirstRow(0, mode), slider, editBounds,
                 FirstRow(width - close.Width - gap - drag.Width, drag), FirstRow(width - close.Width, close),
                 wrapSlider ? secondTop + secondHeight : firstHeight);
         }
