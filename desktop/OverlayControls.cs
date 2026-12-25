@@ -213,11 +213,7 @@ namespace Artale.Desktop
             foreach (Control control in grid.Controls)
             {
                 if (!(control is SkillCard card) || !e.ClipRectangle.IntersectsWith(card.Bounds)) continue;
-                var state = e.Graphics.Save();
-                e.Graphics.SetClip(card.Bounds, CombineMode.Intersect);
-                e.Graphics.TranslateTransform(card.Left, card.Top);
-                card.DrawOverlayReadout(e.Graphics);
-                e.Graphics.Restore(state);
+                card.DrawOverlayReadout(e.Graphics, TransparencyKey);
             }
         }
     }

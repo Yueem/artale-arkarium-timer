@@ -2,7 +2,7 @@
 
 Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招式，以及主教鍋蓋、煙霧彈、毒霧和炎靈地獄。按一下快捷鍵或卡片即可啟動對應計時器。
 
-**[⬇️ 下載 Windows 安裝檔 v2.4.23（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.23/downloads/Artale-Arkarium-Desktop-Setup-2.4.23.exe)** · [📋 發行說明](https://github.com/Yueem/artale-arkarium-timer/releases/tag/v2.4.23)
+**[⬇️ 下載 Windows 安裝檔 v2.4.24（EXE）](https://raw.githubusercontent.com/Yueem/artale-arkarium-timer/v2.4.24/downloads/Artale-Arkarium-Desktop-Setup-2.4.24.exe)** · [📋 發行說明](https://github.com/Yueem/artale-arkarium-timer/releases/tag/v2.4.24)
 
 需要 **Windows 10／11** 與 **.NET Framework 4.8 或更新版本**。
 
@@ -30,7 +30,7 @@ Artale 阿卡伊農突襲的 Windows 桌面計時工具，內建六個 Boss 招�
 | **雙欄** | 卡片排成兩欄，右半部顯示大秒數，左下顯示快捷鍵，控制列在頂端。最後一列只有一張卡片時會填滿該列。 |
 
 - **精簡控制列**　版型、透明度、編輯及關閉按鈕使用較小的尺寸，把更多空間留給卡片和秒數。
-- **卡片排序**　點控制列的「編輯」。橘色「編輯中」提示和輕微晃動會標示目前模式。長按卡片讓它浮起，拖到目標位置時，其他卡片會滑動讓位，虛線框會標示落點。在框內放開即可儲存，到浮窗外放開則取消。按「完成」或 `Esc` 離開編輯。橫排、豎排與雙欄各自記住順序。
+- **卡片排序**　點控制列的「編輯」。橘色「編輯中」提示和原地小幅擺動的技能圖示會標示目前模式。招式名稱、秒數和快捷鍵保持在原位。長按卡片讓它浮起，拖到目標位置時，其他卡片會滑動讓位，虛線框會標示落點。在框內放開即可儲存，到浮窗外放開則取消。按「完成」或 `Esc` 離開編輯。橫排、豎排與雙欄各自記住順序。
 - **選擇招式**　用主視窗卡片右上角的眼睛按鈕切換浮窗顯示。隱藏後仍會倒數、播報及接收快捷鍵。
 - **調整透明度**　用滑桿在 30% 至 100% 間調整背景不透明度。卡片文字、快捷鍵與秒數維持清晰，秒數沿用各招式的淡螢光配色。聚焦滑桿後也可用方向鍵調整。版型和不透明度會在關閉浮窗時儲存。
 - **移動與縮放**　用控制列的拖曳把手移動，拖曳四邊或視窗角落縮放。文字會隨可用空間調整。十張全開時，橫排最小寬度約 776 px，豎排約 210 px（Windows 顯示縮放 100%）。
@@ -143,7 +143,7 @@ private void ApplyOpacity() => Opacity = transparency.Value / 100.0;
 
 ```powershell
 dotnet build desktop/Artale.Desktop.csproj -c Release
-makensis -WX -DVERSION=2.4.23 installer/desktop.nsi
+makensis -WX -DVERSION=2.4.24 installer/desktop.nsi
 ```
 
 更新安裝精靈按鈕的 C 原始碼後，可用下列指令重新編譯內附的 32 位元 Windows DLL，再執行上方的 NSIS 打包指令。
@@ -152,6 +152,6 @@ makensis -WX -DVERSION=2.4.23 installer/desktop.nsi
 zig cc -target x86-windows-gnu -O2 -shared -s installer/theme/desktop-wizard-theme.c -o installer/art/desktop-wizard-theme.dll -lcomctl32 -lgdi32 -luser32
 ```
 
-安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.23.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
+安裝檔 `Artale-Arkarium-Desktop-Setup-2.4.24.exe` 會產生在專案根目錄。角色圖示可另存為 [PNG](assets/arkarium-icon.png) 或 [ICO](assets/arkarium-icon.ico)。
 
 <sub>玩家製作的非官方工具。角色圖示由提供的阿卡伊農圖片改製。F5、F7 與 F8 使用提供的原始圖示，外框外的灰底已清理為透明。</sub>

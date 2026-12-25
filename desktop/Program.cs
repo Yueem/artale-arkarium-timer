@@ -119,32 +119,53 @@ namespace Artale.Desktop
         private OverlayArrangement activeFontArrangement;
         private readonly Bitmap skillIcon;
         private readonly Font[] numberFonts;
-        public OverlayArrangement Arrangement { get; set; }
+        private OverlayArrangement arrangement;
+        public OverlayArrangement Arrangement
+        {
+            get => arrangement;
+            set
+            {
+                if (arrangement == value) return;
+                arrangement = value;
+                InvalidateReadout();
+            }
+        }
         private const TextFormatFlags CardText = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine |
             TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.PreserveGraphicsClipping |
             TextFormatFlags.PreserveGraphicsTranslateTransform;
         private string previousLabel;
         private int[] poisonCooldowns = Array.Empty<int>();
         private bool reorderMode;
-        private int reorderNudge;
+        private float iconAngle;
+        private Bitmap readoutBitmap;
+        private bool readoutDirty = true;
+        private int readoutDpi;
         private bool lifted;
         private bool validDrop;
 
         public int SkillIndex => index;
         public bool UseSeparateReadout { get; set; }
+        public event EventHandler ReadoutChanged;
 
         public void SetReorderMode(bool enabled)
         {
             reorderMode = enabled;
             Cursor = enabled ? Cursors.SizeAll : Cursors.Default;
-            if (!enabled) SetReorderNudge(0);
+            if (!enabled) SetIconTilt(0);
         }
 
-        public void SetReorderNudge(int offset)
+        public void SetIconTilt(float degrees)
         {
-            if (reorderNudge == offset) return;
-            reorderNudge = offset;
+            if (iconAngle == degrees) return;
+            iconAngle = degrees;
             Invalidate();
+        }
+
+        private void InvalidateReadout()
+        {
+            readoutDirty = true;
+            Invalidate();
+            ReadoutChanged?.Invoke(this, EventArgs.Empty);
         }
 
         public void ShowDropSlot(bool visible, bool valid)
@@ -152,7 +173,7 @@ namespace Artale.Desktop
             if (lifted == visible && validDrop == valid) return;
             lifted = visible;
             validDrop = valid;
-            Invalidate();
+            InvalidateReadout();
         }
 
         public SkillCard(Skill skill, int index, bool compact, Action start)
@@ -201,7 +222,7 @@ namespace Artale.Desktop
                 if (previousLabel != stockLabel)
                 {
                     AccessibleName = previousLabel = stockLabel;
-                    Invalidate();
+                    InvalidateReadout();
                 }
                 return;
             }
@@ -213,7 +234,7 @@ namespace Artale.Desktop
             if (previousLabel == label && inverted == nextInverted) return;
             if (previousLabel != label) AccessibleName = previousLabel = label;
             inverted = nextInverted;
-            Invalidate();
+            InvalidateReadout();
         }
 
         protected override void OnClick(EventArgs e)
@@ -221,22 +242,31 @@ namespace Artale.Desktop
             if (!reorderMode) base.OnClick(e);
         }
 
-        protected override void OnPaint(PaintEventArgs e) => PaintCard(e.Graphics, false);
+        protected override void OnPaint(PaintEventArgs e) => DrawCard(e.Graphics, false);
 
-        public void DrawOverlayReadout(Graphics graphics) => PaintCard(graphics, true);
-
-        private void PaintCard(Graphics graphics, bool readoutOnly)
+        public void DrawOverlayReadout(Graphics graphics, Color transparencyKey)
         {
-            if (reorderNudge == 0)
+            if (Width <= 0 || Height <= 0 || lifted) return;
+            if (readoutBitmap == null || readoutBitmap.Size != ClientSize || readoutDpi != DeviceDpi)
             {
-                DrawCard(graphics, readoutOnly);
-                return;
+                readoutBitmap?.Dispose();
+                readoutBitmap = new Bitmap(Width, Height, PixelFormat.Format24bppRgb);
+                readoutDpi = DeviceDpi;
+                readoutBitmap.SetResolution(readoutDpi, readoutDpi);
+                readoutDirty = true;
             }
 
-            var state = graphics.Save();
-            graphics.TranslateTransform(reorderNudge, 0);
-            DrawCard(graphics, readoutOnly);
-            graphics.Restore(state);
+            if (readoutDirty)
+            {
+                // Render GDI text in card-local coordinates before compositing the opaque readout layer.
+                using (var buffer = Graphics.FromImage(readoutBitmap))
+                {
+                    buffer.Clear(transparencyKey);
+                    DrawCard(buffer, true);
+                }
+                readoutDirty = false;
+            }
+            graphics.DrawImageUnscaled(readoutBitmap, Location);
         }
 
         public Bitmap CaptureLiftedCard()
@@ -297,7 +327,7 @@ namespace Artale.Desktop
 
             if (poisonMist != null)
             {
-                DrawPoisonMist(g, tone, readoutOnly, drawReadout);
+                DrawPoisonMist(g, tone, readoutOnly, drawReadout, liftImage);
                 return;
             }
 
@@ -308,6 +338,7 @@ namespace Artale.Desktop
             if (!readoutOnly && layout.Symbol.Width > 0)
             {
                 var symbol = layout.Symbol;
+                var iconState = BeginIconRotation(g, symbol, liftImage);
                 bool isSmokeBomb = index == TimerState.SmokeBombIndex;
                 int radius = isSmokeBomb ? Math.Max(1, Math.Min(symbol.Width, symbol.Height) / 5) : 7;
                 using (var path = Theme.Rounded(symbol, radius))
@@ -324,6 +355,7 @@ namespace Artale.Desktop
                     g.DrawPath(stroke, path);
                 }
                 if (!isSmokeBomb) DrawSkillIcon(g, symbol);
+                if (iconState != null) g.Restore(iconState);
             }
             Font detailFont = compactDetailFont ?? Font;
             Color statusColor = skill.Running || due ? accent : Theme.Muted;
@@ -384,7 +416,7 @@ namespace Artale.Desktop
             }
         }
 
-        private void DrawPoisonMist(Graphics graphics, Color tone, bool readoutOnly, bool drawReadout)
+        private void DrawPoisonMist(Graphics graphics, Color tone, bool readoutOnly, bool drawReadout, bool liftImage)
         {
             float scale = CardLayout.PoisonMistTextScale(ClientSize, DeviceDpi, compact, Arrangement);
             if (poisonMistFont == null || poisonMistTextScale != scale)
@@ -426,7 +458,12 @@ namespace Artale.Desktop
             if (iconSize > 0)
             {
                 var icon = new Rectangle(heading.Left, heading.Top + (textHeight - iconSize) / 2, iconSize, iconSize);
-                if (!readoutOnly) DrawSkillIcon(graphics, icon);
+                if (!readoutOnly)
+                {
+                    var iconState = BeginIconRotation(graphics, icon, liftImage);
+                    DrawSkillIcon(graphics, icon);
+                    if (iconState != null) graphics.Restore(iconState);
+                }
                 titleLeft = icon.Right + gap;
             }
             var title = new Rectangle(titleLeft, heading.Top, Math.Max(0, titleRight - titleLeft), textHeight);
@@ -455,6 +492,18 @@ namespace Artale.Desktop
                     DrawFittedText(graphics, slot, text, poisonMistFont, active ? (compact ? NeonText(tone) : tone) : Theme.Muted, TextFormatFlags.HorizontalCenter);
                 }
             }
+        }
+
+        private GraphicsState BeginIconRotation(Graphics graphics, Rectangle bounds, bool liftImage)
+        {
+            if (iconAngle == 0 || liftImage) return null;
+            var state = graphics.Save();
+            float x = bounds.Left + bounds.Width / 2f;
+            float y = bounds.Top + bounds.Height / 2f;
+            graphics.TranslateTransform(x, y);
+            graphics.RotateTransform(iconAngle);
+            graphics.TranslateTransform(-x, -y);
+            return state;
         }
 
         private void DrawSkillIcon(Graphics graphics, Rectangle bounds)
@@ -641,6 +690,7 @@ namespace Artale.Desktop
                 compactDetailFont?.Dispose();
                 overlayNumberFont?.Dispose();
                 skillIcon?.Dispose();
+                readoutBitmap?.Dispose();
                 poisonMistFont?.Dispose();
                 foreach (var font in numberFonts) font.Dispose();
             }
@@ -1059,7 +1109,7 @@ namespace Artale.Desktop
         private Size toolbarReference;
         private readonly Timer liftDelay = new Timer { Interval = 250 };
         private readonly Timer slideTimer = new Timer { Interval = 15 };
-        private readonly Timer editMotion = new Timer { Interval = 100 };
+        private readonly Timer editMotion = new Timer { Interval = 30 };
         private int editMotionPhase;
         private (Control Card, Point From, Point To)[] slidingCards;
         private int slideStartedAt;
@@ -1097,7 +1147,7 @@ namespace Artale.Desktop
                 {
                     if (pressedCard == sender && !pressedCard.Capture) EndCardPress(commit: false);
                 };
-                card.Invalidated += (sender, args) =>
+                card.ReadoutChanged += (sender, args) =>
                 {
                     if (readoutWindow.Visible && card.Parent == grid) readoutWindow.Invalidate(card.Bounds);
                 };
@@ -1183,12 +1233,13 @@ namespace Artale.Desktop
         private void AnimateEditingCards()
         {
             if (liftWindow != null) return;
-            editMotionPhase = (editMotionPhase + 1) % 4;
+            const int framesPerCycle = 14;
+            editMotionPhase = (editMotionPhase + 1) % framesPerCycle;
             foreach (Control control in grid.Controls)
             {
                 if (!(control is SkillCard card) || card == pressedCard) continue;
-                int phase = (editMotionPhase + card.SkillIndex) % 4;
-                card.SetReorderNudge(phase == 0 ? -1 : phase == 2 ? 1 : 0);
+                double phase = (editMotionPhase + card.SkillIndex * 3) * (2 * Math.PI / framesPerCycle);
+                card.SetIconTilt((float)(5 * Math.Sin(phase)));
             }
         }
 
@@ -1203,7 +1254,7 @@ namespace Artale.Desktop
         {
             if (!editingLayout || args.Button != MouseButtons.Left || pressedCard != null || grid.Controls.Count < 2) return;
             pressedCard = (SkillCard)sender;
-            pressedCard.SetReorderNudge(0);
+            pressedCard.SetIconTilt(0);
             sourceSlot = grid.Controls.GetChildIndex(pressedCard);
             liftOffset = args.Location;
             pressedCard.Capture = true;
@@ -1219,7 +1270,7 @@ namespace Artale.Desktop
                 return;
             }
 
-            foreach (var card in Cards) card.SetReorderNudge(0);
+            foreach (var card in Cards) card.SetIconTilt(0);
             liftWindow = new OverlayLiftWindow(pressedCard.CaptureLiftedCard());
             UpdateCardPreview();
             liftWindow.Show(this);
